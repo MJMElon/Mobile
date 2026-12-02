@@ -69,7 +69,13 @@ const SOURCE_LABEL = {
    routed set is tried first and the base set is the fallback. */
 const BASE_COLS =
   'id,case_no,title,category,priority,status,source_module,nursery_name,' +
-  'plot_name,batch_name,assignee_id,assignee_name,due_date,created_at';
+  'plot_name,batch_name,assignee_id,assignee_name,assignee_ids,due_date,created_at';
+
+/* One of up to three PICs (assignee_ids); assignee_id is the first.
+   The office copy is isPic in mjm-ai-system shared/shared_nelos.js. */
+const isPic = (c, uid) => !!c && !!uid && (String(c.assignee_id || '') === String(uid) ||
+  (Array.isArray(c.assignee_ids) && c.assignee_ids.some((x) => String(x) === String(uid))));
+
 const ROUTED_COLS = `${BASE_COLS},assigned_module,assigned_seat_no`;
 
 /* How long to wait before deciding the case log is not answering.
@@ -143,7 +149,7 @@ async function whoseCases(uid) {
 function inScope(c, sc) {
   if (!sc || sc.unrestricted) return true;
   // My name on it — mine wherever it sits, and never category-filtered.
-  if (sc.userId && c.assignee_id && c.assignee_id === sc.userId) return true;
+  if (sc.userId && isPic(c, sc.userId)) return true;
   if (queueOf(c) !== sc.home) return false;
   if (c.assigned_seat_no && c.assigned_seat_no !== sc.seatNo) return false;
   if (!sc.cats) return true;
@@ -214,7 +220,7 @@ async function fetchPending() {
      queue — plus anything with your name on it, wherever it was routed,
      because that is yours to answer from whichever page you are on. */
   return {
-    rows: seen.filter((c) => queueOf(c) === MODULE || c.assignee_id === uid),
+    rows: seen.filter((c) => queueOf(c) === MODULE || isPic(c, uid)),
     uid,
     failed: false,
   };
@@ -306,7 +312,7 @@ export default function NelosBlock() {
   }
 
   const { rows, uid } = state;
-  const mine = (c) => !!uid && c.assignee_id === uid;
+  const mine = (c) => isPic(c, uid);
   const over = rows.filter(isOverdue);
   const rest = rows.filter((c) => !isOverdue(c));
   const restMine = rest.filter(mine);
