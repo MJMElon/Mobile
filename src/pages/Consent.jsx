@@ -785,8 +785,11 @@ function Consent({ session, userName }) {
   // case if it is still wrong when the row lands.
   const sealAllocated = sealRead.filter((rd) => rd.key).flatMap((rd) => sealHits(rd, 'allocated'));
   const sealIncomplete = sealRead.some((rd) => rd.bad);
+  // The seals issued ARE the consent: one seal per seedling, no more and no
+  // fewer, so the save waits until the two figures are equal.
+  const sealQtyOk = selectedQty > 0 && sealTotal === selectedQty;
   const sealOk = !sealIncomplete && !sealOverlaps.size && !sealAllocated.length
-    && (!sealRanges.length || !!sealPhotoBase64);
+    && sealQtyOk && !!sealPhotoBase64;
 
   // The popup, once per range, the moment the server names another owner.
   useEffect(() => {
@@ -822,7 +825,9 @@ function Consent({ session, userName }) {
       return;
     }
     if (!sealOk) {
-      showToast('🔖 Fix the seal ranges first');
+      showToast(!sealQtyOk
+        ? '🔖 Seals issued (' + sealTotal.toLocaleString() + ') must equal the consent qty (' + selectedQty.toLocaleString() + ')'
+        : '🔖 Fix the seal ranges first');
       return;
     }
 
@@ -1253,8 +1258,8 @@ function Consent({ session, userName }) {
 
             {/* Seals issued — keyed with the Bluetooth gun */}
             <div className="border-t border-slate-100 pt-5">
-              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 flex items-center gap-1.5"><Icon name="tag" className="w-3.5 h-3.5" /> Seals Issued</div>
-              <p className="text-[10px] font-bold text-slate-300 mb-3">Optional. Scan the first seal, then the last, for each roll handed to the customer.</p>
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 flex items-center gap-1.5"><Icon name="tag" className="w-3.5 h-3.5" /> Seals Issued <span className="text-red-500">*</span></div>
+              <p className="text-[10px] font-bold text-slate-300 mb-3">Scan the first seal, then the last, for each roll handed to the customer. The seals must equal the consent qty.</p>
               {signOpen && (
                 <SealRangeInput
                   rows={sealRows}
@@ -1282,9 +1287,10 @@ function Consent({ session, userName }) {
                   }}
                 />
               )}
-              {sealTotal > 0 && sealTotal !== selectedQty && (
-                <div className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 mt-3">
-                  <Icon name="warning" className="w-3.5 h-3.5 inline-block align-[-3px]" /> Seal qty {sealTotal.toLocaleString()} ≠ consent qty {selectedQty.toLocaleString()}
+              {selectedQty > 0 && sealTotal !== selectedQty && (
+                <div className="text-[10px] font-black text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 mt-3">
+                  <Icon name="warning" className="w-3.5 h-3.5 inline-block align-[-3px]" /> Seals issued {sealTotal.toLocaleString()} must equal the consent qty {selectedQty.toLocaleString()}
+                  {sealTotal > selectedQty ? ' — remove ' + (sealTotal - selectedQty).toLocaleString() : ' — add ' + (selectedQty - sealTotal).toLocaleString()}
                 </div>
               )}
 
