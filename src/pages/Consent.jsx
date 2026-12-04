@@ -1266,21 +1266,19 @@ function Consent({ session, userName }) {
                   onChange={setSealRows}
                   disabled={submitting}
                   notes={(rd) => {
+                    // Only a seal already used (on another consent, so given
+                    // out or scanned) is said. A seal nobody has used yet says
+                    // nothing: no Checking line, no never-received warning.
                     const c = sealChecks[rd.key];
-                    if (!c) return null;
-                    if (c.state === 'checking') return <div className="text-[10px] font-bold text-slate-400 mt-1 pl-7">Checking…</div>;
+                    if (!c || c.state !== 'done') return null;
                     const owned = sealHits(rd, 'allocated');
-                    const missing = sealHits(rd, 'not_received');
-                    if (!owned.length && !missing.length) return null;
+                    if (!owned.length) return null;
                     return (
                       <div className="mt-1.5 pl-7 space-y-1">
                         {owned.map((h, i) => (
                           <div key={'a' + i} className="text-[10px] font-black text-red-600">
                             {h.from_code === h.to_code ? h.from_code : h.from_code + '–' + h.to_code} already belongs to {h.customer_name || '—'} ({h.al_number || '—'})
                           </div>
-                        ))}
-                        {missing.map((h, i) => (
-                          <div key={'n' + i} className="text-[10px] font-bold text-amber-700 flex items-start gap-1"><Icon name="warning" className="w-3 h-3 shrink-0 mt-px" /> <span>{h.detail}</span></div>
                         ))}
                       </div>
                     );
@@ -1440,8 +1438,7 @@ function Consent({ session, userName }) {
                 disabled={editSaving}
                 notes={(rd) => {
                   const c = editChecks[rd.key];
-                  if (!c) return null;
-                  if (c.state === 'checking') return <div className="text-[10px] font-bold text-slate-400 mt-1 pl-7">Checking…</div>;
+                  if (!c || c.state !== 'done') return null;
                   const hits = (c.rows || []).filter((x) => x.problem === 'allocated' && !coveredByOriginal(x.from_code, x.to_code));
                   if (!hits.length) return null;
                   return (
