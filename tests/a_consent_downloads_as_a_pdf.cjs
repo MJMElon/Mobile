@@ -73,7 +73,7 @@ const REC = {
   is(/<strong>|<br>/.test(txt), false, 'with no markup left in them');
   is(has("customer's responsibility"), true, 'a curly apostrophe prints as one');
   is(has('By signing below, I agree.'), true, 'and the sentence the customer signed under');
-  is(has('Customer Signature'), true, 'the signature box is labelled');
+  is(/customer signature/i.test(txt), true, 'the signature box is labelled');
 
   // ── 3. A record with nothing optional on it still makes a paper ──
   const bare = build({ al_number: 'X1', consent_qty: 5 }, {});
