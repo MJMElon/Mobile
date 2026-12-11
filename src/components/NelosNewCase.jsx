@@ -168,13 +168,20 @@ export default function NelosNewCase({ module: sourceModule, me, onClose }) {
        so the seat has to be resolved to whoever holds it. Naming seat_no
        on a database without it would empty the whole PIC list rather than
        leave out one field. */
+    /* nelos_seat_holders first: every seat, home AND the other systems a
+       person sits in (shared/RUN_ME_nelos_handler_many_systems.sql in the
+       office repository), in the columns nelos_handlers has. A database
+       before that file has no view, and the old table answers. */
     supabase
-      .from('nelos_handlers')
+      .from('nelos_seat_holders')
       .select('*')
+      .then(({ data, error }) => (error
+        ? supabase.from('nelos_handlers').select('*')
+        : { data, error }))
       .then(({ data, error }) => {
         if (!alive || error) return;
         setPeople(data || []);
-      });
+      }, () => {});
 
     return () => {
       alive = false;

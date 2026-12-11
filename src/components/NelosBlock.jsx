@@ -126,12 +126,20 @@ async function whoseCases(uid) {
     const { data, error } = await supabase.rpc('nelos_my_scope', {});
     if (error) return open;
     const row = Array.isArray(data) ? data[0] : data;
-    if (!row || row.is_admin || row.sees_all || !row.primary_module) return open;
+    /* The other seats somebody holds (extra_seats on nelos_my_scope(),
+       shared/RUN_ME_nelos_handler_many_systems.sql in the office
+       repository). Same rule as shared_nelos.js there; change all copies. */
+    const extra = {};
+    (Array.isArray(row && row.extra_seats) ? row.extra_seats : []).forEach((e) => {
+      if (e && e.module) extra[e.module] = e.seat == null ? null : Number(e.seat);
+    });
+    if (!row || row.is_admin || row.sees_all || (!row.primary_module && !Object.keys(extra).length)) return open;
     const list = Array.isArray(row.categories) ? row.categories.filter(Boolean) : [];
     return {
       unrestricted: false,
       home: row.primary_module,
       seatNo: row.seat_no ?? null,
+      extra,
       cats: list.length ? new Set(list) : null,
       userId: uid,
     };
@@ -144,8 +152,11 @@ function inScope(c, sc) {
   if (!sc || sc.unrestricted) return true;
   // My name on it — mine wherever it sits, and never category-filtered.
   if (sc.userId && c.assignee_id && c.assignee_id === sc.userId) return true;
-  if (queueOf(c) !== sc.home) return false;
-  if (c.assigned_seat_no && c.assigned_seat_no !== sc.seatNo) return false;
+  const q = queueOf(c);
+  const mySeat = (sc.home && q === sc.home) ? sc.seatNo
+    : (sc.extra && Object.prototype.hasOwnProperty.call(sc.extra, q) ? sc.extra[q] : undefined);
+  if (mySeat === undefined) return false;
+  if (c.assigned_seat_no && c.assigned_seat_no !== mySeat) return false;
   if (!sc.cats) return true;
   return !!c.category && sc.cats.has(c.category);
 }
