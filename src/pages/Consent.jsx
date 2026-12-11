@@ -167,6 +167,12 @@ function Consent({ session, userName }) {
   // saves. Once a range is keyed it has to be whole, and a photo of the
   // customer receiving the seals goes with it.
   const [sealRows, setSealRows] = useState(() => [newSealRow()]);
+  // What was handed over: seals (numbered, checked against stock) or
+  // stickers. Nothing is chosen until somebody chooses.
+  const [issueType, setIssueType] = useState('');
+  const [stkStart, setStkStart] = useState('');
+  const [stkEnd, setStkEnd] = useState('');
+  const [stkQty, setStkQty] = useState('');
   const [sealPhotoBase64, setSealPhotoBase64] = useState(null);
   const [sealPopup, setSealPopup] = useState(null); // allocated hits to show
   const sealPopped = useRef(new Set());
@@ -692,6 +698,10 @@ function Consent({ session, userName }) {
     setAiNotice('');
     setSubmitting(false);
     setSealRows([newSealRow()]);
+    setIssueType('');
+    setStkStart('');
+    setStkEnd('');
+    setStkQty('');
     setSealPhotoBase64(null);
     setSealPopup(null);
     sealPopped.current = new Set();
@@ -814,8 +824,23 @@ function Consent({ session, userName }) {
     reader.readAsDataURL(file);
   }
 
+  // ════════════════ STICKERS ISSUED ════════════════
+  // A sticker may carry no number. Where it does it is 4 digits, and a
+  // start and an end count the stickers by themselves. With no numbers the
+  // total is keyed. Either way the total must equal the consent qty, the
+  // same rule the seals follow.
+  const stkDigits = (v) => String(v || '').replace(/[^0-9]/g, '');
+  const stkS = stkDigits(stkStart), stkE = stkDigits(stkEnd);
+  const stkNumbered = !!(stkS || stkE);
+  const stkNumbersBad = stkNumbered && (stkS.length !== 4 || stkE.length !== 4 || Number(stkE) < Number(stkS));
+  const stkTotal = stkNumbered
+    ? (stkNumbersBad ? 0 : Number(stkE) - Number(stkS) + 1)
+    : (parseInt(stkQty, 10) || 0);
+  const stickerOk = !stkNumbersBad && stkTotal > 0 && stkTotal === selectedQty;
+
   // ════════════════ SUBMIT CONSENT ════════════════
-  const consentReady = agreed && hasSig && !!photoBase64 && selectedQty > 0 && sealOk;
+  const issueOk = issueType === 'seal' ? sealOk : issueType === 'sticker' ? stickerOk : false;
+  const consentReady = agreed && hasSig && !!photoBase64 && selectedQty > 0 && issueOk;
 
   async function submitConsent() {
     if (selectedQty <= 0) return;
@@ -824,7 +849,17 @@ function Consent({ session, userName }) {
       showToast('📷 Please take a photo of the seals/stickers first');
       return;
     }
-    if (!sealOk) {
+    if (!issueType) {
+      showToast('🔖 Choose Seal or Stickers first');
+      return;
+    }
+    if (issueType === 'sticker' && !stickerOk) {
+      showToast(stkNumbersBad
+        ? '🏷️ Sticker numbers are 4 digits, start then end'
+        : '🏷️ Stickers (' + stkTotal.toLocaleString() + ') must equal the consent qty (' + selectedQty.toLocaleString() + ')');
+      return;
+    }
+    if (issueType === 'seal' && !sealOk) {
       showToast(!sealQtyOk
         ? '🔖 Seals issued (' + sealTotal.toLocaleString() + ') must equal the consent qty (' + selectedQty.toLocaleString() + ')'
         : '🔖 Fix the seal ranges first');
@@ -859,9 +894,17 @@ function Consent({ session, userName }) {
     };
     // Only written when seals were issued. Left off entirely otherwise, so
     // the no-seal consent is the exact row it always was.
-    if (sealRanges.length) {
+    if (issueType === 'seal' && sealRanges.length) {
       job.payload.seal_ranges = sealRanges;
       job.sealPhotoBase64 = sealPhotoBase64;
+    }
+    // Stickers: written only on a sticker consent, so a seal consent is the
+    // exact row it always was (RUN_ME_consent_stickers.sql adds the columns).
+    if (issueType === 'sticker') {
+      job.payload.issue_type = 'sticker';
+      job.payload.sticker_qty = stkTotal;
+      job.payload.sticker_start = stkNumbered ? stkS : null;
+      job.payload.sticker_end = stkNumbered ? stkE : null;
     }
 
     let queuedOffline = false;
@@ -1256,7 +1299,61 @@ function Consent({ session, userName }) {
               )}
             </div>
 
+            {/* Seal or stickers: which was handed over */}
+            <div className="border-t border-slate-100 pt-5">
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-1.5"><Icon name="tag" className="w-3.5 h-3.5" /> Seal / Stickers <span className="text-red-500">*</span></div>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Seal or stickers">
+                {[['seal', 'Seal'], ['sticker', 'Stickers']].map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    aria-checked={issueType === k}
+                    disabled={submitting}
+                    onClick={() => setIssueType(k)}
+                    className={'rounded-xl border-2 py-3 text-[12px] font-black uppercase tracking-widest transition-colors ' +
+                      (issueType === k ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300')}
+                    style={{ cursor: 'pointer' }}
+                  >{label}</button>
+                ))}
+              </div>
+            </div>
+
+            {issueType === 'sticker' && (
+            <div className="border-t border-slate-100 pt-5">
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 flex items-center gap-1.5"><Icon name="tag" className="w-3.5 h-3.5" /> Stickers Issued <span className="text-red-500">*</span></div>
+              <p className="text-[10px] font-bold text-slate-300 mb-3">Sticker numbers are optional (4 digits). With a start and an end the total counts itself; with no numbers, key the total.</p>
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <input className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold" inputMode="numeric" maxLength={4} placeholder="Start no. (optional)" value={stkStart} disabled={submitting} onChange={(e) => setStkStart(stkDigits(e.target.value).slice(0, 4))} />
+                  <span className="text-slate-300 font-black">–</span>
+                  <input className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold" inputMode="numeric" maxLength={4} placeholder="End no. (optional)" value={stkEnd} disabled={submitting} onChange={(e) => setStkEnd(stkDigits(e.target.value).slice(0, 4))} />
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest w-28 shrink-0">Total stickers</span>
+                  {stkNumbered ? (
+                    <span className="text-sm font-black text-slate-700">{stkNumbersBad ? '—' : stkTotal.toLocaleString()}</span>
+                  ) : (
+                    <input className="w-32 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold" inputMode="numeric" placeholder="Qty" value={stkQty} disabled={submitting} onChange={(e) => setStkQty(stkDigits(e.target.value))} />
+                  )}
+                </div>
+              </div>
+              {stkNumbersBad && (stkS.length === 4 && stkE.length === 4) && (
+                <div className="text-[10px] font-black text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 mt-3">The end number is before the start number.</div>
+              )}
+              {stkNumbered && (stkS.length !== 4 || stkE.length !== 4) && (
+                <div className="text-[10px] font-black text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 mt-3">Key both numbers, 4 digits each, or leave both empty and key the total.</div>
+              )}
+              {!stkNumbersBad && stkTotal > 0 && selectedQty > 0 && stkTotal !== selectedQty && (
+                <div className="text-[10px] font-black text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 mt-3">
+                  <Icon name="warning" className="w-3.5 h-3.5 inline-block align-[-3px]" /> Stickers {stkTotal.toLocaleString()} must equal the consent qty {selectedQty.toLocaleString()}
+                </div>
+              )}
+            </div>
+            )}
+
             {/* Seals issued — keyed with the Bluetooth gun */}
+            {issueType === 'seal' && (
             <div className="border-t border-slate-100 pt-5">
               <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 flex items-center gap-1.5"><Icon name="tag" className="w-3.5 h-3.5" /> Seals Issued <span className="text-red-500">*</span></div>
               <p className="text-[10px] font-bold text-slate-300 mb-3">Scan the first seal, then the last, for each roll handed to the customer. The seals must equal the consent qty.</p>
@@ -1315,6 +1412,7 @@ function Consent({ session, userName }) {
                 </div>
               )}
             </div>
+            )}
 
             {/* Signature */}
             <div className="border-t border-slate-100 pt-5">
@@ -1615,6 +1713,15 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
                               </button>
                             )}
                           </div>
+                        </div>
+                      ) : c.issue_type === 'sticker' ? (
+                        <div className="px-4 pt-2">
+                          <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                            <Icon name="tag" className="w-3.5 h-3.5 inline-block align-[-3px]" /> Stickers Issued — {(c.sticker_qty || 0).toLocaleString()}
+                          </div>
+                          {c.sticker_start && c.sticker_end && (
+                            <div className="text-[11px] font-mono font-bold text-slate-600">{c.sticker_start}–{c.sticker_end}</div>
+                          )}
                         </div>
                       ) : (
                         isAdmin && (c.consent_qty || 0) > 0 && (

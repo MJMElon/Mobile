@@ -328,8 +328,16 @@ export function buildConsentPdf(rec = {}, opts = {}) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(...GREY);
-  doc.text('SEALS ISSUED', 20, y);
-  if (seals.length) {
+  const stickers = rec.issue_type === 'sticker';
+  doc.text(stickers ? 'STICKERS ISSUED' : 'SEALS ISSUED', 20, y);
+  if (stickers) {
+    doc.text('STICKER QTY: ' + fmtQty(rec.sticker_qty), 190, y, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...INK);
+    doc.text(rec.sticker_start && rec.sticker_end ? rec.sticker_start + ' - ' + rec.sticker_end : 'No sticker numbers', 20, y + 5);
+    y += 5;
+  } else if (seals.length) {
     const qty = seals.reduce((s, r) => s + (Number(r.qty) || rangeQty(r.start, r.end)), 0);
     doc.text('SEAL QTY: ' + fmtQty(qty), 190, y, { align: 'right' });
     doc.setFont('helvetica', 'normal');
