@@ -301,104 +301,139 @@ export function buildConsentPdf(rec = {}, opts = {}) {
   };
   letterhead();
 
-  // ── The order and the consent ──
-  const field = (label, value, x, yy, w) => {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(...GREY);
-    doc.text(label, x, yy);
-    doc.setFontSize(10.5);
-    doc.setTextColor(...INK);
-    doc.text(doc.splitTextToSize(String(value == null || value === '' ? '-' : value), w)[0], x, yy + 5.5);
-  };
-  let y = 44;
-  field('CUSTOMER', rec.customer_name, 20, y, 105);
-  field('AL NO.', rec.al_number, 130, y, 60);
-  y += 14;
-  field('ORDER NO.', rec.order_number, 20, y, 60);
-  field('CONSENT QTY (SEEDLINGS)', fmtQty(rec.consent_qty), 85, y, 50);
-  field('AI STICKER COUNT', rec.ai_sticker_count != null ? fmtQty(rec.ai_sticker_count) : '-', 140, y, 50);
+  // ── One spacing system for everything under the letterhead ──
+  // Margins 20 mm, two columns of 82 mm with a 6 mm gutter, a 4 mm grid
+  // for vertical rhythm. Every section is a small grey heading with a rule
+  // under it, then its content, then the same gap before the next.
+  const L = 20, R = 190, W = R - L, GUT = 6, COL = (W - GUT) / 2, R2 = L + COL + GUT;
+  const GAP = 8; // between sections
+  const PAD = 3; // inside every box
+  const FRAME = [203, 213, 225]; // #cbd5e1 box borders
 
-  // ── Seals issued ──
-  const seals = Array.isArray(rec.seal_ranges) ? rec.seal_ranges : [];
-  y += 15;
-  doc.setDrawColor(...LIGHT);
-  doc.setLineWidth(0.3);
-  doc.line(20, y - 4, 190, y - 4);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(...GREY);
+  const sectionHead = (title, right) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...GREY);
+    doc.text(title, L, y);
+    if (right) doc.text(right, R, y, { align: 'right' });
+    doc.setDrawColor(...LIGHT);
+    doc.setLineWidth(0.3);
+    doc.line(L, y + 1.8, R, y + 1.8);
+    y += 5.5;
+  };
+  const halfHead = (title, x) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...GREY);
+    doc.text(title, x, y);
+    doc.setDrawColor(...LIGHT);
+    doc.setLineWidth(0.3);
+    doc.line(x, y + 1.8, x + COL, y + 1.8);
+  };
+  const emptyNote = (txt, x, yy, w, h) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(160, 160, 160);
+    doc.text(txt, x + w / 2, yy + h / 2 + 1, { align: 'center' });
+  };
+
+  // ── 1. Customer information: a 2-column grid of equal cells ──
+  let y = 44;
   const stickers = rec.issue_type === 'sticker';
-  doc.text(stickers ? 'STICKERS ISSUED' : 'SEALS ISSUED', 20, y);
+  const seals = Array.isArray(rec.seal_ranges) ? rec.seal_ranges : [];
+  const sealQty = seals.reduce((sum, r) => sum + (Number(r.qty) || rangeQty(r.start, r.end)), 0);
+  const blank = (v) => (v == null || v === '' ? '-' : String(v));
+  const cells = [
+    ['CUSTOMER', rec.customer_name], ['AL NO.', rec.al_number],
+    ['ORDER NO.', rec.order_number], ['SIGNED', signedTxt],
+    ['CONSENT QTY (SEEDLINGS)', fmtQty(rec.consent_qty)],
+    ['AI STICKER COUNT', rec.ai_sticker_count != null ? fmtQty(rec.ai_sticker_count) : '-'],
+  ];
+  sectionHead('CUSTOMER INFORMATION');
+  const CELL_H = 12;
+  const rows = Math.ceil(cells.length / 2);
+  doc.setDrawColor(...FRAME);
+  doc.setLineWidth(0.3);
+  doc.rect(L, y, W, rows * CELL_H);
+  doc.line(L + W / 2, y, L + W / 2, y + rows * CELL_H);
+  for (let r = 1; r < rows; r++) doc.line(L, y + r * CELL_H, R, y + r * CELL_H);
+  cells.forEach(([label, value], i) => {
+    const cx = L + (i % 2) * (W / 2) + PAD;
+    const cy = y + Math.floor(i / 2) * CELL_H;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7);
+    doc.setTextColor(...GREY);
+    doc.text(label, cx, cy + 4.5);
+    doc.setFontSize(10);
+    doc.setTextColor(...INK);
+    doc.text(doc.splitTextToSize(blank(value), W / 2 - PAD * 2)[0], cx, cy + 9.5);
+  });
+  y += rows * CELL_H + GAP;
+
+  // ── 2. Seals or stickers issued ──
+  let issueLines;
   if (stickers) {
-    doc.text('STICKER QTY: ' + fmtQty(rec.sticker_qty), 190, y, { align: 'right' });
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(...INK);
-    doc.text(rec.sticker_start && rec.sticker_end ? rec.sticker_start + ' - ' + rec.sticker_end : 'No sticker numbers', 20, y + 5);
-    y += 5;
+    sectionHead('STICKERS ISSUED', 'STICKER QTY: ' + fmtQty(rec.sticker_qty));
+    issueLines = [rec.sticker_start && rec.sticker_end ? rec.sticker_start + ' - ' + rec.sticker_end : 'No sticker numbers'];
   } else if (seals.length) {
-    const qty = seals.reduce((s, r) => s + (Number(r.qty) || rangeQty(r.start, r.end)), 0);
-    doc.text('SEAL QTY: ' + fmtQty(qty), 190, y, { align: 'right' });
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(...INK);
+    sectionHead('SEALS ISSUED', 'SEAL QTY: ' + fmtQty(sealQty));
     // Every range, however many lines: this paper is the record of what was
     // handed over, so it is never cut short the way the DO is.
-    const lines = doc.splitTextToSize(formatSealRanges(seals), 170);
-    lines.forEach((ln, i) => doc.text(ln, 20, y + 5 + i * 4));
-    y += 5 + (lines.length - 1) * 4;
-  } else {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
-    doc.setTextColor(...INK);
-    doc.text('No seals recorded on this consent.', 20, y + 5);
-    y += 5;
+    issueLines = doc.splitTextToSize(formatSealRanges(seals), W - PAD * 2);
+  } else {
+    sectionHead('SEALS ISSUED');
+    issueLines = ['No seals recorded on this consent.'];
   }
-
-  // ── Photo + signature ──
-  y += 10;
-  const BOX_H = 62;
-  doc.setDrawColor(180, 180, 180);
+  const LH = 4.2;
+  const issueH = issueLines.length * LH + PAD * 2 - 1;
+  doc.setDrawColor(...FRAME);
   doc.setLineWidth(0.3);
-  doc.rect(20, y, 82, BOX_H);
-  doc.rect(108, y, 82, BOX_H);
-  if (photoDataUrl) fitImage(doc, photoDataUrl, 20, y, 82, BOX_H);
-  else {
-    doc.setFontSize(8);
-    doc.setTextColor(170, 170, 170);
-    doc.text(photoNote || 'No sticker photo on this record', 61, y + BOX_H / 2, { align: 'center' });
-  }
-  if (rec.signature_data) fitImage(doc, rec.signature_data, 108, y, 82, BOX_H);
-  else {
-    doc.setFontSize(8);
-    doc.setTextColor(170, 170, 170);
-    doc.text('No signature on this record', 149, y + BOX_H / 2, { align: 'center' });
-  }
+  doc.rect(L, y, W, issueH);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(...INK);
+  issueLines.forEach((ln, i) => doc.text(ln, L + PAD, y + PAD + 3 + i * LH));
+  y += issueH + GAP;
+
+  // ── 3. Photo and signature: two identical boxes side by side ──
+  const BOX_H = 58;
+  halfHead('STICKER / SEAL PHOTO', L);
+  halfHead('CUSTOMER SIGNATURE', R2);
+  y += 4;
+  doc.setDrawColor(...FRAME);
+  doc.setLineWidth(0.3);
+  doc.rect(L, y, COL, BOX_H);
+  doc.rect(R2, y, COL, BOX_H);
+  if (photoDataUrl) fitImage(doc, photoDataUrl, L, y, COL, BOX_H, PAD);
+  else emptyNote(photoNote || 'No sticker photo on this record', L, y, COL, BOX_H);
+  if (rec.signature_data) fitImage(doc, rec.signature_data, R2, y, COL, BOX_H, PAD);
+  else emptyNote('No signature on this record', R2, y, COL, BOX_H);
+  y += BOX_H;
+  // Captions on one baseline under both boxes.
+  const capY = y + 5;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(...GREY);
-  doc.text('Sticker / Seal Photo', 20, y + BOX_H + 5);
-  doc.text('Customer Signature', 108, y + BOX_H + 5);
+  doc.text('AI sticker count: ' + (rec.ai_sticker_count != null ? fmtQty(rec.ai_sticker_count) : '-'), L, capY);
+  doc.text(signedTxt, R, capY, { align: 'right' });
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(...INK);
-  doc.text(doc.splitTextToSize(String(rec.customer_name || '-'), 80)[0], 108, y + BOX_H + 10);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(...GREY);
-  doc.text(signedTxt, 108, y + BOX_H + 14.5);
-  y += BOX_H + 22;
+  doc.text(doc.splitTextToSize(blank(rec.customer_name), COL - 40)[0], R2, capY);
+  y = capY + GAP + 1;
 
   // ── Footer, on every page ──
   const footer = () => {
     doc.setDrawColor(...LIGHT);
     doc.setLineWidth(0.3);
-    doc.line(20, 280, 190, 280);
+    doc.line(L, 280, R, 280);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(...GREY);
-    doc.text('Computer-generated by ' + CO_NAME + ' (' + CO_BRAND + ') from the saved consent record.', 20, 285);
+    doc.text('Computer-generated by ' + CO_NAME + ' (' + CO_BRAND + ') from the saved consent record.', L, 285);
     doc.setTextColor(150, 150, 150);
-    doc.text(ref + ' · Generated ' + new Date().toISOString().slice(0, 19).replace('T', ' '), 190, 289.5, { align: 'right' });
+    doc.text(ref + ' · Generated ' + new Date().toISOString().slice(0, 19).replace('T', ' '), R, 289.5, { align: 'right' });
   };
   // A block that will not fit takes the next page WHOLE rather than running
   // into the footer band.
@@ -410,42 +445,78 @@ export function buildConsentPdf(rec = {}, opts = {}) {
     y = 44;
   };
 
-  // ── The terms the customer agreed to ──
-  terms.forEach((t) => {
-    need(14);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(...INK);
-    doc.text(stripTags(t.heading || 'Terms & Conditions'), 20, y);
-    doc.setDrawColor(...INK);
-    doc.setLineWidth(0.4);
-    doc.line(20, y + 2, 190, y + 2);
-    y += 8;
-    doc.setFont('helvetica', 'normal');
+  // ── 4. Terms: one block per language, numbers hung in their own column ──
+  const TL = 4.0; // line height
+  const NUM_W = 6; // the column the item number sits in
+  const termItems = (t) => {
+    const all = (t.items || []).map((it) => ({ raw: stripTags(it), agree: false }));
+    if (t.agree) all.push({ raw: stripTags(t.agree), agree: true });
     doc.setFontSize(8.3);
-    (t.items || []).concat(t.agree ? [t.agree] : []).forEach((item, i, all) => {
-      const isAgree = t.agree && i === all.length - 1;
-      doc.setFont('helvetica', isAgree ? 'bold' : 'normal');
-      doc.setTextColor(...(isAgree ? INK : [55, 65, 81]));
-      const lines = stripTags(item).split('\n').flatMap((p) => doc.splitTextToSize(p, 170));
-      need(lines.length * 3.9 + 2);
-      lines.forEach((ln, k) => doc.text(ln, 20, y + k * 3.9));
-      y += lines.length * 3.9 + 2.2;
+    return all.map(({ raw, agree }) => {
+      const paras = raw.split('\n').map((p) => p.trim()).filter(Boolean);
+      let num = '';
+      const m0 = !agree && paras.length ? paras[0].match(/^(\d+)\.\s+/) : null;
+      if (m0) { num = m0[1] + '.'; paras[0] = paras[0].slice(m0[0].length); }
+      const wrapW = agree ? W - PAD * 2 : W - PAD * 2 - NUM_W;
+      doc.setFont('helvetica', agree ? 'bold' : 'normal');
+      const lines = paras.flatMap((p) => doc.splitTextToSize(p, wrapW));
+      return { num, lines, agree };
     });
-    y += 5;
+  };
+  const ITEM_GAP = 1.8;
+  const itemH = (it) => it.lines.length * TL + ITEM_GAP + (it.agree ? 2 : 0);
+  terms.forEach((t) => {
+    const items = termItems(t);
+    const HEAD_H = 7;
+    const blockH = HEAD_H + 3 + items.reduce((s, it) => s + itemH(it), 0);
+    // Keep a language together where it fits on a page; a longer one breaks
+    // between items, never inside one.
+    need(blockH <= PAGE_FOOT - 44 ? blockH : HEAD_H + 3 + itemH(items[0] || { lines: [] }));
+    doc.setFillColor(...HEAD_BG);
+    doc.rect(L, y - 4.8, W, HEAD_H, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...INK);
+    doc.text(stripTags(t.heading || 'Terms & Conditions'), L + PAD, y);
+    y += HEAD_H - 1;
+    items.forEach((it) => {
+      need(itemH(it));
+      if (it.agree) y += 2;
+      doc.setFontSize(8.3);
+      doc.setFont('helvetica', it.agree ? 'bold' : 'normal');
+      doc.setTextColor(...(it.agree ? INK : [55, 65, 81]));
+      const tx = it.agree ? L + PAD : L + PAD + NUM_W;
+      if (it.num) {
+        doc.setFont('helvetica', 'bold');
+        doc.text(it.num, L + PAD, y);
+        doc.setFont('helvetica', 'normal');
+      }
+      it.lines.forEach((ln, k) => doc.text(ln, tx, y + k * TL));
+      y += it.lines.length * TL + ITEM_GAP;
+    });
+    y += GAP - ITEM_GAP;
   });
 
-  // ── The seal receipt photo, where one was taken ──
+  // ── 5. The seal receipt photo, where one was taken ──
   if (sealPhotoDataUrl) {
-    need(90);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(...GREY);
-    doc.text('SEAL RECEIPT PHOTO', 20, y);
-    doc.setDrawColor(180, 180, 180);
-    doc.rect(20, y + 3, 170, 80);
-    fitImage(doc, sealPhotoDataUrl, 20, y + 3, 170, 80);
-    y += 88;
+    // The frame follows the picture's shape, centred and capped, so it is
+    // neither a sliver in a big empty frame nor a page of photo.
+    const MAX_H = 80;
+    let boxW = W, boxH = 70;
+    try {
+      const p = doc.getImageProperties(sealPhotoDataUrl);
+      const ar = p.width / p.height;
+      boxH = Math.min(MAX_H, (W - PAD * 2) / ar + PAD * 2);
+      boxW = Math.min(W, (boxH - PAD * 2) * ar + PAD * 2);
+    } catch (_) { /* keep the default frame */ }
+    need(boxH + 9);
+    sectionHead('SEAL RECEIPT PHOTO');
+    const bx = L + (W - boxW) / 2;
+    doc.setDrawColor(...FRAME);
+    doc.setLineWidth(0.3);
+    doc.rect(bx, y, boxW, boxH);
+    fitImage(doc, sealPhotoDataUrl, bx, y, boxW, boxH, PAD);
+    y += boxH + GAP;
   }
 
   footer();
