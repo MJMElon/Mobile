@@ -41,7 +41,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KA
   is(terms.length, 11, 'eleven terms');
   is(terms.every((t) => ['zh', 'en', 'ms'].every((l) => t.title && t.title[l] && t.body && t.body[l])), true, 'each has a title and a body in Chinese, English and Malay');
   is(terms.map((t) => t.title.en), ['Physical Verification', 'Seedling Selection & Worker Assistance', 'Loading, Breed & Age Verification', 'Seal Retention', 'Form Verification', 'Website Policies', 'After Collection', 'Payment', 'Seals & Records', 'Signatory & Information', 'Final Decision'], 'in the order of the printed table');
-  is(terms.map((t, i) => (t.warn ? i + 1 : 0)).filter(Boolean), [4], 'Seal Retention is the row printed in red');
+  is(terms.some((t) => t.warn), false, 'no term is marked to print in red');
   is(['zh', 'en', 'ms'].every((l) => /11/.test(T.CONSENT_DECLARATION[l])), true, 'the declaration names all 11 terms in each language');
   is(/[⺀-⿟]/.test(T.consentChineseText()), false, 'no Kangxi radical stands in for a Chinese character (a PDF copy-paste artefact)');
 
@@ -72,7 +72,9 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KA
   is(['Physical Verification', 'Seal Retention', 'Final Decision', 'CUSTOMER DECLARATION'].every((w) => txt.includes(w)), true, 'with the English');
   is(['Pengesahan Jumlah', 'Penyimpanan Seal', 'Keputusan Muktamad', 'PERAKUAN PELANGGAN'].every((w) => txt.includes(w)), true, 'and the Malay');
   is(flat.includes('客户同意书/CUSTOMERCONSENT/PERSETUJUANPELANGGAN'), true, 'the form is titled in all three');
-  is(flat.includes('我已理解并同意') && txt.includes('I UNDERSTAND & AGREE') && txt.includes('SAYA MEMAHAMI & BERSETUJU'), true, 'the tick column is headed in all three');
+  is(flat.includes('我已理解并同意'), false, 'there is no tick column: the one tick is on the declaration');
+  is(/doc\.rect\(bx, by, bs, bs, 'FD'\)/.test(pdfSrc) && (pdfSrc.match(/doc\.rect\(bx, by, bs/g) || []).length, 1, 'one tick box on the paper');
+  is(/WARN|220, 38, 38/.test(pdfSrc), false, 'nothing on the paper is red');
   is(/[⺀-⿟]/.test(txt), false, 'no radical forms on the paper');
 
   const pages = Number((execFileSync('pdfinfo', [file]).toString().match(/Pages:\s+(\d+)/) || [])[1]);
@@ -90,10 +92,12 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KA
 
   // ── 5. The sign form: one tick per term, three languages ──
   is(/from '\.\.\/lib\/consentTerms\.js'/.test(page), true, 'the form reads the same terms as the paper');
-  is(/CONSENT_TERMS\.map\(\(t, i\) =>/.test(page) && /type="checkbox" checked=\{ticks\[i\]\}/.test(page), true, 'each term has its own tick');
-  is(/const agreed = ticks\.every\(Boolean\)/.test(page) && /const consentReady = agreed &&/.test(page), true, 'nothing can be signed until all eleven are ticked');
+  is(/CONSENT_TERMS\.map\(\(t, i\) =>/.test(page) && !/checked=\{ticks/.test(page), true, 'the terms carry no tick of their own');
+  is(/className=\{`cs-decl/.test(page) && (page.match(/type="checkbox" checked=\{agreed\}/g) || []).length, 1, 'one tick, on the customer declaration');
+  is(/const consentReady = agreed &&/.test(page), true, 'nothing can be signed until it is ticked');
+  is(/cs-warn|#dc2626/.test(page), false, 'nothing on the form is red');
   is(/CONSENT_LANGS\.map\(\(lg\) =>/.test(page) && T.CONSENT_LANGS.join() === 'zh,en,ms', true, 'the switch offers 中文, EN and BM');
-  is(/setTicks\(CONSENT_TERMS\.map\(\(\) => false\)\)/.test(page), true, 'a new consent starts with nothing ticked');
+  is(/setAgreed\(false\)/.test(page), true, 'a new consent starts unticked');
 
   if (process.env.SHOT) {
     fs.mkdirSync(process.env.SHOT, { recursive: true });

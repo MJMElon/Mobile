@@ -549,7 +549,6 @@ export function consentUsesNewTerms(rec = {}) {
 const TBL_HEAD_BG = [56, 102, 60]; // the office form's dark green
 const ROW_TINT = [244, 248, 240];
 const DECL_BG = [217, 234, 211];
-const WARN = [220, 38, 38];
 
 // Wrap a line that may hold Chinese (no spaces to break on): Latin words are
 // kept whole, a Chinese character may end a line anywhere.
@@ -578,7 +577,7 @@ function drawConsentTable(doc, c, frame) {
   }
   const zhFont = (size) => { doc.setFont(cjk ? 'ConsentCJK' : 'helvetica', 'normal'); doc.setFontSize(size); };
   const latin = (size, bold) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); };
-  const NO_W = 12, TICK_W = 40, TXT_W = W - NO_W - TICK_W;
+  const NO_W = 12, TXT_W = W - NO_W;
   const tx = L + NO_W + PAD, tw = TXT_W - PAD * 2;
   const T_SIZE = 8, B_SIZE = 7.4, Z_SIZE = 7.8, LH = 3.3, P_GAP = 1.8;
   const H = c.head;
@@ -586,8 +585,7 @@ function drawConsentTable(doc, c, frame) {
   // One band per page: the title of the form, then the table head.
   const bandH = 7;
   const headLines = [H.terms.zh + ' / ' + H.terms.en + ' / ' + H.terms.ms];
-  const agreeLines = [H.agree.zh, H.agree.en, H.agree.ms];
-  const tHeadH = 15;
+  const tHeadH = 9;
   const drawHead = () => {
     let y = getY();
     doc.setFillColor(...HEAD_BG);
@@ -602,12 +600,10 @@ function drawConsentTable(doc, c, frame) {
     doc.setDrawColor(255, 255, 255);
     doc.setLineWidth(0.3);
     doc.line(L + NO_W, y, L + NO_W, y + tHeadH);
-    doc.line(R - TICK_W, y, R - TICK_W, y + tHeadH);
     const white = [255, 255, 255];
     latin(8, true); doc.setTextColor(...white);
     doc.text('No.', L + NO_W / 2, y + tHeadH / 2 + 1.2, { align: 'center' });
     mixedCentred(headLines[0], L + NO_W + TXT_W / 2, y + tHeadH / 2 + 1.2, 7.6, true, white);
-    agreeLines.forEach((ln, i) => mixedCentred(ln, R - TICK_W / 2, y + 4.6 + i * 3.6, fitSize(ln, TICK_W - 3, 6.4, true), true, white));
     setY(y + tHeadH);
   };
   // A line with Chinese and Latin parts, centred: Chinese runs in the CJK
@@ -650,10 +646,12 @@ function drawConsentTable(doc, c, frame) {
   });
 
   const decl = c.declaration;
-  const dz = zhLines(decl.zh, W - PAD * 2, Z_SIZE);
+  // The declaration hangs right of its tick box, like a ticked line.
+  const DX = L + PAD + 8, DW = R - PAD - DX;
+  const dz = zhLines(decl.zh, DW, Z_SIZE);
   latin(B_SIZE, false);
-  const de = doc.splitTextToSize(decl.en.replace(/[‘’]/g, "'"), W - PAD * 2);
-  const dm = doc.splitTextToSize(decl.ms, W - PAD * 2);
+  const de = doc.splitTextToSize(decl.en.replace(/[‘’]/g, "'"), DW);
+  const dm = doc.splitTextToSize(decl.ms, DW);
   const dH = PAD + 4 + P_GAP + (dz.length + de.length + dm.length) * LH + P_GAP * 2 + PAD;
   // The last term never leaves the declaration alone on a page: the two
   // go over together.
@@ -670,9 +668,8 @@ function drawConsentTable(doc, c, frame) {
     doc.setLineWidth(0.3);
     doc.rect(L, y0, W, row.h);
     doc.line(L + NO_W, y0, L + NO_W, y0 + row.h);
-    doc.line(R - TICK_W, y0, R - TICK_W, y0 + row.h);
-    const colour = row.t.warn ? WARN : ink;
-    const body = row.t.warn ? WARN : [55, 65, 81];
+    const colour = ink;
+    const body = [55, 65, 81];
     latin(9, true); doc.setTextColor(...ink);
     doc.text(String(i + 1), L + NO_W / 2, y0 + row.h / 2 + 1.2, { align: 'center' });
     let y = y0 + PAD + 3;
@@ -684,18 +681,6 @@ function drawConsentTable(doc, c, frame) {
     row.en.forEach((ln, k) => doc.text(ln, tx, y + k * LH));
     y += row.en.length * LH + P_GAP;
     row.ms.forEach((ln, k) => doc.text(ln, tx, y + k * LH));
-    // The tick, centred in its cell: the record exists because every term
-    // was ticked before the customer could sign.
-    const bx = R - TICK_W / 2 - 2.2, by = y0 + row.h / 2 - 2.2, bs = 4.4;
-    doc.setDrawColor(...ink);
-    doc.setLineWidth(0.35);
-    doc.rect(bx, by, bs, bs);
-    if (c.ticked) {
-      doc.setDrawColor(5, 150, 105);
-      doc.setLineWidth(0.7);
-      doc.line(bx + 0.9, by + 2.3, bx + 1.9, by + 3.4);
-      doc.line(bx + 1.9, by + 3.4, bx + 3.7, by + 1);
-    }
     setY(y0 + row.h);
   });
 
@@ -707,15 +692,28 @@ function drawConsentTable(doc, c, frame) {
   doc.setDrawColor(...frame.FRAME);
   doc.setLineWidth(0.3);
   doc.rect(L, d0, W, dH, 'FD');
+  // The ONE tick the customer gives, on the declaration (the office's
+  // choice): the record exists because it was ticked before signing.
+  const bs = 4.4, bx = L + PAD, by = d0 + PAD - 0.2;
+  doc.setDrawColor(...ink);
+  doc.setLineWidth(0.35);
+  doc.setFillColor(255, 255, 255);
+  doc.rect(bx, by, bs, bs, 'FD');
+  if (c.ticked) {
+    doc.setDrawColor(5, 150, 105);
+    doc.setLineWidth(0.7);
+    doc.line(bx + 0.9, by + 2.3, bx + 1.9, by + 3.4);
+    doc.line(bx + 1.9, by + 3.4, bx + 3.7, by + 1);
+  }
   let y = d0 + PAD + 3;
-  mixedCentred('【' + H.declaration.zh + ' / ' + H.declaration.en + ' / ' + H.declaration.ms + '】', L + W / 2, y, T_SIZE, true, ink);
+  mixedAt('【' + H.declaration.zh + ' / ' + H.declaration.en + ' / ' + H.declaration.ms + '】', DX, y, T_SIZE, true, ink);
   y += P_GAP + LH;
-  dz.forEach((ln, k) => mixedAt(ln, L + PAD, y + k * LH, Z_SIZE, false, ink));
+  dz.forEach((ln, k) => mixedAt(ln, DX, y + k * LH, Z_SIZE, false, ink));
   y += dz.length * LH + P_GAP;
   latin(B_SIZE, false);
-  de.forEach((ln, k) => doc.text(ln, L + PAD, y + k * LH));
+  de.forEach((ln, k) => doc.text(ln, DX, y + k * LH));
   y += de.length * LH + P_GAP;
-  dm.forEach((ln, k) => doc.text(ln, L + PAD, y + k * LH));
+  dm.forEach((ln, k) => doc.text(ln, DX, y + k * LH));
   setY(d0 + dH + 8);
 }
 

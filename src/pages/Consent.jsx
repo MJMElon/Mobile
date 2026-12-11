@@ -39,7 +39,7 @@ const CONSENT_STRINGS = {
     tapSub: '将打开相机拍摄标签',
     signTitle: '客户签名',
     signHelp: '客户在下方签名，同意本趟提货的条款。',
-    tickAll: '请逐项勾选全部 11 项条款',
+    tickAll: '请勾选下方的「客户声明」',
     cancel: '取消',
     save: '保存',
   },
@@ -60,7 +60,7 @@ const CONSENT_STRINGS = {
     tapSub: 'Camera will open to capture sticker image',
     signTitle: 'Customer Signature',
     signHelp: 'Customer signs below to consent to the collection terms for this trip.',
-    tickAll: 'Tick each of the 11 terms, one by one',
+    tickAll: 'Tick the Customer Declaration under the terms',
     cancel: 'Cancel',
     save: 'Save',
   },
@@ -81,7 +81,7 @@ const CONSENT_STRINGS = {
     tapSub: 'Kamera akan dibuka untuk menangkap imej pelekat',
     signTitle: 'Tandatangan Pelanggan',
     signHelp: 'Pelanggan menandatangani di bawah untuk bersetuju dengan terma pengambilan bagi perjalanan ini.',
-    tickAll: 'Tandakan kesemua 11 terma, satu persatu',
+    tickAll: 'Tandakan Perakuan Pelanggan di bawah terma',
     cancel: 'Batal',
     save: 'Simpan',
   },
@@ -109,19 +109,17 @@ const SCOPED_CSS = `
 .cs-co { font-size:13px; font-weight:900; color:#111827; }
 .cs-brand { font-size:11px; font-weight:800; color:#38663c; }
 .cs-title { font-size:12px; font-weight:900; color:#111827; margin-top:2px; }
-.cs-row { display:grid; grid-template-columns:36px 1fr 68px; border-bottom:1px solid #e2e8f0; cursor:pointer; }
-.cs-row:nth-of-type(odd):not(.cs-row-head) { background:#f4f8f0; }
+.cs-row { display:grid; grid-template-columns:36px 1fr; border-bottom:1px solid #e2e8f0; }
+.cs-row:nth-child(odd):not(.cs-row-head) { background:#f4f8f0; }
 .cs-row > div { padding:.55rem .6rem; }
 .cs-row .cs-no { font-weight:900; font-size:13px; color:#111827; display:flex; align-items:center; justify-content:center; border-right:1px solid #e2e8f0; }
-.cs-row .cs-tick { display:flex; align-items:center; justify-content:center; border-left:1px solid #e2e8f0; text-align:center; }
 .cs-row-head { background:#38663c !important; color:#fff; cursor:default; position:sticky; top:0; z-index:1; }
 .cs-row-head > div, .cs-row-head .cs-no { color:#fff !important; font-size:10px; font-weight:900; text-transform:uppercase; letter-spacing:.04em; display:flex; align-items:center; justify-content:center; text-align:center; }
-.cs-row.cs-on .cs-tick { background:#ecfdf5; }
 .cs-t { font-size:12px; font-weight:900; color:#111827; margin-bottom:3px; }
 .cs-b { font-size:12.5px; color:#374151; line-height:1.6; }
-.cs-warn .cs-t, .cs-warn .cs-b { color:#dc2626; }
-.cs-decl { background:#d9ead3; padding:.7rem .8rem; }
-.cs-decl .cs-t { text-align:center; }
+.cs-decl { display:flex; align-items:flex-start; gap:.7rem; background:#fffbeb; padding:.8rem; cursor:pointer; border-top:2px solid #f59e0b; }
+.cs-decl.cs-on { background:#d9ead3; border-top-color:#38663c; }
+.cs-decl .cs-t, .cs-decl .cs-b { display:block; }
 .consent-body h4 { font-size:11px; font-weight:900; color:#111827; margin:0 0 .5rem; text-transform:uppercase; letter-spacing:.04em; }
 .consent-body p { margin-bottom:.6rem; }
 .consent-body p:last-child { margin-bottom:0; }
@@ -187,10 +185,9 @@ function Consent({ session, userName }) {
   const [signTitle, setSignTitle] = useState('—');
   const [signQty, setSignQty] = useState(0);
   const [consentLang, setConsentLang] = useState('zh');
-  // One tick per term, the way the office's form is ticked: the customer
-  // cannot sign until every one of the eleven is ticked.
-  const [ticks, setTicks] = useState(() => CONSENT_TERMS.map(() => false));
-  const agreed = ticks.every(Boolean);
+  // ONE tick under the terms means the customer agrees to all of them (the
+  // office's choice, Dec 2026). Nothing can be signed until it is ticked.
+  const [agreed, setAgreed] = useState(false);
   const [hasSig, setHasSig] = useState(false);
   const [photoBase64, setPhotoBase64] = useState(null);
   const [aiStickerCount, setAiStickerCount] = useState(null);
@@ -727,7 +724,7 @@ function Consent({ session, userName }) {
     setSignQty(selectedQty);
 
     // Reset sign modal state
-    setTicks(CONSENT_TERMS.map(() => false));
+    setAgreed(false);
     setHasSig(false);
     setPhotoBase64(null);
     setAiStickerCount(null);
@@ -1280,30 +1277,31 @@ function Consent({ session, userName }) {
                 <div className="cs-row cs-row-head">
                   <div className="cs-no">No.</div>
                   <div className="cs-txt">{CONSENT_HEAD.terms[consentLang]}</div>
-                  <div className="cs-tick">{CONSENT_HEAD.agree[consentLang]}</div>
                 </div>
                 {CONSENT_TERMS.map((t, i) => (
-                  <label key={i} className={`cs-row ${t.warn ? 'cs-warn' : ''} ${ticks[i] ? 'cs-on' : ''}`}>
+                  <div key={i} className="cs-row">
                     <div className="cs-no">{i + 1}</div>
                     <div className="cs-txt">
                       <div className="cs-t">{t.title[consentLang]}</div>
                       <div className="cs-b">{t.body[consentLang]}</div>
                     </div>
-                    <div className="cs-tick">
-                      <input type="checkbox" checked={ticks[i]} onChange={(e) => { const on = e.target.checked; setTicks((prev) => prev.map((v, k) => (k === i ? on : v))); }} className="w-5 h-5 accent-emerald-600 cursor-pointer" aria-label={'Term ' + (i + 1)} />
-                    </div>
-                  </label>
+                  </div>
                 ))}
-                <div className="cs-decl">
-                  <div className="cs-t">【{CONSENT_HEAD.declaration[consentLang]}】</div>
-                  <div className="cs-b">{CONSENT_DECLARATION[consentLang]}</div>
-                </div>
+                {/* ONE tick, on the customer declaration: agreeing to all of
+                    the above (the office's choice, Dec 2026). */}
+                <label className={`cs-decl ${agreed ? 'cs-on' : ''}`}>
+                  <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="w-5 h-5 shrink-0 mt-0.5 accent-emerald-600 cursor-pointer" />
+                  <span>
+                    <span className="cs-t">【{CONSENT_HEAD.declaration[consentLang]}】</span>
+                    <span className="cs-b">{CONSENT_DECLARATION[consentLang]}</span>
+                  </span>
+                </label>
               </div>
             </div>
 
             {!agreed && (
               <div className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                {s.tickAll} ({ticks.filter(Boolean).length}/{CONSENT_TERMS.length})
+                {s.tickAll}
               </div>
             )}
 

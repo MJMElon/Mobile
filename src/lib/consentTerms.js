@@ -8,8 +8,7 @@
  * a time (中 / EN / BM), and the PDF of a signed record prints all three in
  * one table, the way the office's form does. Both read this file, so the
  * paper cannot say something the screen did not.
- *
- * `warn` is the row the office prints in red (Seal Retention). */
+ */
 export const CONSENT_LANGS = ['zh', 'en', 'ms'];
 export const CONSENT_LANG_LABEL = { zh: '中文', en: 'EN', ms: 'BM' };
 
@@ -48,7 +47,6 @@ export const CONSENT_TERMS = [
     },
   },
   {
-    warn: true,
     title: { zh: '封条保留', en: 'Seal Retention', ms: 'Penyimpanan Seal' },
     body: {
       zh: '客户须保留每株油棕苗上完整的原装 MJM 封条，直至种植为止。日后如提出任何更换、数量短少或品质问题的申请，均以封条号码核对；凡封条缺失、破损或号码与送货单（DO）不符的油棕苗，概不受理。',
