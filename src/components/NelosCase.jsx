@@ -31,6 +31,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import Icon from './Icon.jsx';
+import { fmtLatLng, gaiaHref } from '../lib/latLng';
 
 const SOURCE_LABEL = {
   operation: 'Seedling Stock System',
@@ -234,6 +235,23 @@ export default function NelosCase({ caseId, me, onClose }) {
         <div className="nc-fact"><div className="nc-k">PIC</div>
           <div className="nc-v">{c.assignee_name || <em>Unassigned</em>}</div></div>
       </div>
+
+      {/* WHERE, as a coordinate, when the person raising it said. Optional
+          on the form, so absent on most cases and then not drawn at all.
+          The coordinate itself is the only link, to Gaia GPS: the office
+          asked for no buttons beside it. Plain navigation, never a new tab,
+          because an app link in a new tab leaves an empty tab behind. */}
+      {fmtLatLng(c.location_lat, c.location_lng) && (
+        <div style={{ marginTop: 8, padding: '11px 14px', background: '#f8fafc', border: '1px solid #eef2f7', borderRadius: 12 }}>
+          <div className="nc-k">Location</div>
+          {/* The coordinate itself opens Gaia, and the press copies it:
+              Gaia has no link that drops a pin, so pasting it into Gaia
+              search is what marks the spot. */}
+          <a href={gaiaHref(c.location_lat, c.location_lng)} className="nc-v"
+            onClick={() => { try { navigator.clipboard.writeText(fmtLatLng(c.location_lat, c.location_lng)); } catch { /* best effort */ } }}
+            style={{ display: 'block', textDecoration: 'underline', color: '#1b4332' }}>📍 {fmtLatLng(c.location_lat, c.location_lng)}</a>
+        </div>
+      )}
 
       {/* What was written about it. The sheet never showed this at all,
           which left an admin deciding what to do from the title alone. */}
