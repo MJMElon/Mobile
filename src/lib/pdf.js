@@ -445,6 +445,15 @@ export function buildConsentPdf(rec = {}, opts = {}) {
     y = 44;
   };
 
+  // ── 4a. The eleven-term table, three languages in one (from 12 Dec 2026) ──
+  if (opts.consent3) {
+    drawConsentTable(doc, opts.consent3, {
+      L, R, W, PAD, FRAME, PAGE_FOOT, ink: INK,
+      getY: () => y, setY: (v) => { y = v; },
+      footerAndNewPage: () => { footer(); doc.addPage(); letterhead(); y = 44; },
+    });
+  }
+
   // ── 4. Terms: one block per language, numbers hung in their own column ──
   const TL = 4.0; // line height
   const NUM_W = 6; // the column the item number sits in
@@ -523,6 +532,193 @@ export function buildConsentPdf(rec = {}, opts = {}) {
   return doc;
 }
 
+/* ════════════════ THE THREE-LANGUAGE CONSENT TABLE ════════════════
+   From 12 Dec 2026 the customer signs the office's eleven-term form, and its
+   paper is the office's own layout: No. | the term in Chinese, English and
+   Malay | a tick under I UNDERSTAND & AGREE, then the declaration in a green
+   box. A record signed before that agreed to the old five terms, so it keeps
+   printing those (see downloadConsentPdf). jsPDF has no Chinese, so the
+   Chinese is drawn in a subset of WenQuanYi Zen Hei handed in as `cjkFont`
+   (src/lib/consentFont.js, cut by scripts/cut_consent_font.py). */
+export const CONSENT_V2_FROM = '2026-12-12T00:00:00+08:00';
+export function consentUsesNewTerms(rec = {}) {
+  if (!rec.created_at) return true;
+  return new Date(rec.created_at).getTime() >= new Date(CONSENT_V2_FROM).getTime();
+}
+
+const TBL_HEAD_BG = [56, 102, 60]; // the office form's dark green
+const ROW_TINT = [244, 248, 240];
+const DECL_BG = [217, 234, 211];
+const WARN = [220, 38, 38];
+
+// Wrap a line that may hold Chinese (no spaces to break on): Latin words are
+// kept whole, a Chinese character may end a line anywhere.
+function wrapMixed(doc, text, width, measure) {
+  const wOf = measure || ((t) => doc.getTextWidth(t));
+  const tokens = String(text || '').match(/[⺀-鿿＀-￯　-〿]|[^\s⺀-鿿＀-￯　-〿]+\s*|\s+/g) || [];
+  const lines = [];
+  let cur = '';
+  tokens.forEach((tk) => {
+    const next = cur + tk;
+    if (cur && wOf(next.replace(/\s+$/, '')) > width) {
+      lines.push(cur.replace(/\s+$/, ''));
+      cur = tk.replace(/^\s+/, '');
+    } else cur = next;
+  });
+  if (cur.trim()) lines.push(cur.replace(/\s+$/, ''));
+  return lines;
+}
+
+function drawConsentTable(doc, c, frame) {
+  const { L, R, W, PAD, need, getY, setY, ink, footerAndNewPage } = frame;
+  const cjk = !!c.cjkFont;
+  if (cjk) {
+    doc.addFileToVFS('ConsentCJK.ttf', c.cjkFont);
+    doc.addFont('ConsentCJK.ttf', 'ConsentCJK', 'normal');
+  }
+  const zhFont = (size) => { doc.setFont(cjk ? 'ConsentCJK' : 'helvetica', 'normal'); doc.setFontSize(size); };
+  const latin = (size, bold) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); };
+  const NO_W = 12, TICK_W = 40, TXT_W = W - NO_W - TICK_W;
+  const tx = L + NO_W + PAD, tw = TXT_W - PAD * 2;
+  const T_SIZE = 8, B_SIZE = 7.4, Z_SIZE = 7.8, LH = 3.3, P_GAP = 1.8;
+  const H = c.head;
+
+  // One band per page: the title of the form, then the table head.
+  const bandH = 7;
+  const headLines = [H.terms.zh + ' / ' + H.terms.en + ' / ' + H.terms.ms];
+  const agreeLines = [H.agree.zh, H.agree.en, H.agree.ms];
+  const tHeadH = 15;
+  const drawHead = () => {
+    let y = getY();
+    doc.setFillColor(...HEAD_BG);
+    doc.setDrawColor(...frame.FRAME);
+    doc.setLineWidth(0.3);
+    doc.rect(L, y, W, bandH, 'FD');
+    const title = H.title.zh + ' / ' + H.title.en + ' / ' + H.title.ms;
+    mixedCentred(title, L + W / 2, y + 4.7, 9, true, ink);
+    y += bandH;
+    doc.setFillColor(...TBL_HEAD_BG);
+    doc.rect(L, y, W, tHeadH, 'F');
+    doc.setDrawColor(255, 255, 255);
+    doc.setLineWidth(0.3);
+    doc.line(L + NO_W, y, L + NO_W, y + tHeadH);
+    doc.line(R - TICK_W, y, R - TICK_W, y + tHeadH);
+    const white = [255, 255, 255];
+    latin(8, true); doc.setTextColor(...white);
+    doc.text('No.', L + NO_W / 2, y + tHeadH / 2 + 1.2, { align: 'center' });
+    mixedCentred(headLines[0], L + NO_W + TXT_W / 2, y + tHeadH / 2 + 1.2, 7.6, true, white);
+    agreeLines.forEach((ln, i) => mixedCentred(ln, R - TICK_W / 2, y + 4.6 + i * 3.6, fitSize(ln, TICK_W - 3, 6.4, true), true, white));
+    setY(y + tHeadH);
+  };
+  // A line with Chinese and Latin parts, centred: Chinese runs in the CJK
+  // font, the rest in Helvetica, measured together.
+  function runs(text) {
+    return String(text).match(/[⺀-鿿＀-￯　-〿]+|[^⺀-鿿＀-￯　-〿]+/g) || [];
+  }
+  function isZh(r) { return /[⺀-鿿＀-￯　-〿]/.test(r); }
+  function runW(r, size, bold) { if (isZh(r)) zhFont(size); else latin(size, bold); return doc.getTextWidth(r); }
+  function mixedAt(text, x, y, size, bold, colour) {
+    doc.setTextColor(...colour);
+    let cx = x;
+    runs(text).forEach((r) => { const w = runW(r, size, bold); doc.text(r, cx, y); cx += w; });
+  }
+  function mixedW(text, size, bold) { return runs(text).reduce((s, r) => s + runW(r, size, bold), 0); }
+  // The largest size up to `max` at which a line fits its width.
+  function fitSize(text, width, max, bold) {
+    let sz = max;
+    while (sz > 5 && mixedW(text, sz, bold) > width) sz -= 0.2;
+    return sz;
+  }
+  // A Chinese paragraph wrapped and drawn with its Latin words in Helvetica.
+  function zhLines(text, width, size) { return wrapMixed(doc, text, width, (t) => mixedW(t, size, false)); }
+  function mixedCentred(text, cx, y, size, bold, colour) {
+    const w = runs(text).reduce((s, r) => s + runW(r, size, bold), 0);
+    mixedAt(text, cx - w / 2, y, size, bold, colour);
+  }
+
+  // Lay out every row first, so a row is never split across a page.
+  const rows = c.terms.map((t) => {
+    const title = t.title.zh + ' / ' + t.title.en + ' / ' + t.title.ms;
+    const zh = zhLines(t.body.zh, tw, Z_SIZE);
+    // Every title one size; a long one runs onto a second line.
+    const tLines = wrapMixed(doc, title, tw, (x) => mixedW(x, T_SIZE, true));
+    latin(B_SIZE, false);
+    const en = doc.splitTextToSize(t.body.en.replace(/[‘’]/g, "'"), tw);
+    const ms = doc.splitTextToSize(t.body.ms.replace(/[‘’]/g, "'"), tw);
+    const h = PAD + 4 + (tLines.length - 1) * LH + P_GAP + (zh.length + en.length + ms.length) * LH + P_GAP * 2 + PAD;
+    return { t, tLines, zh, en, ms, h };
+  });
+
+  const decl = c.declaration;
+  const dz = zhLines(decl.zh, W - PAD * 2, Z_SIZE);
+  latin(B_SIZE, false);
+  const de = doc.splitTextToSize(decl.en.replace(/[‘’]/g, "'"), W - PAD * 2);
+  const dm = doc.splitTextToSize(decl.ms, W - PAD * 2);
+  const dH = PAD + 4 + P_GAP + (dz.length + de.length + dm.length) * LH + P_GAP * 2 + PAD;
+  // The last term never leaves the declaration alone on a page: the two
+  // go over together.
+  // The table opens on a page of its own, so it reads as the office's form
+  // rather than one row hanging under the photos.
+  footerAndNewPage();
+  drawHead();
+  rows.forEach((row, i) => {
+    const room = row.h + (i === rows.length - 1 ? 5 + dH : 0);
+    if (getY() + room > frame.PAGE_FOOT) { footerAndNewPage(); drawHead(); }
+    const y0 = getY();
+    if (i % 2 === 1) { doc.setFillColor(...ROW_TINT); doc.rect(L, y0, W, row.h, 'F'); }
+    doc.setDrawColor(...frame.FRAME);
+    doc.setLineWidth(0.3);
+    doc.rect(L, y0, W, row.h);
+    doc.line(L + NO_W, y0, L + NO_W, y0 + row.h);
+    doc.line(R - TICK_W, y0, R - TICK_W, y0 + row.h);
+    const colour = row.t.warn ? WARN : ink;
+    const body = row.t.warn ? WARN : [55, 65, 81];
+    latin(9, true); doc.setTextColor(...ink);
+    doc.text(String(i + 1), L + NO_W / 2, y0 + row.h / 2 + 1.2, { align: 'center' });
+    let y = y0 + PAD + 3;
+    row.tLines.forEach((ln, k) => mixedAt(ln, tx, y + k * LH, T_SIZE, true, colour));
+    y += (row.tLines.length - 1) * LH + P_GAP + LH;
+    row.zh.forEach((ln, k) => mixedAt(ln, tx, y + k * LH, Z_SIZE, false, body));
+    y += row.zh.length * LH + P_GAP;
+    latin(B_SIZE, false); doc.setTextColor(...body);
+    row.en.forEach((ln, k) => doc.text(ln, tx, y + k * LH));
+    y += row.en.length * LH + P_GAP;
+    row.ms.forEach((ln, k) => doc.text(ln, tx, y + k * LH));
+    // The tick, centred in its cell: the record exists because every term
+    // was ticked before the customer could sign.
+    const bx = R - TICK_W / 2 - 2.2, by = y0 + row.h / 2 - 2.2, bs = 4.4;
+    doc.setDrawColor(...ink);
+    doc.setLineWidth(0.35);
+    doc.rect(bx, by, bs, bs);
+    if (c.ticked) {
+      doc.setDrawColor(5, 150, 105);
+      doc.setLineWidth(0.7);
+      doc.line(bx + 0.9, by + 2.3, bx + 1.9, by + 3.4);
+      doc.line(bx + 1.9, by + 3.4, bx + 3.7, by + 1);
+    }
+    setY(y0 + row.h);
+  });
+
+  // ── The declaration, in a green box the width of the table ──
+  setY(getY() + 5);
+  if (getY() + dH > frame.PAGE_FOOT) footerAndNewPage();
+  const d0 = getY();
+  doc.setFillColor(...DECL_BG);
+  doc.setDrawColor(...frame.FRAME);
+  doc.setLineWidth(0.3);
+  doc.rect(L, d0, W, dH, 'FD');
+  let y = d0 + PAD + 3;
+  mixedCentred('【' + H.declaration.zh + ' / ' + H.declaration.en + ' / ' + H.declaration.ms + '】', L + W / 2, y, T_SIZE, true, ink);
+  y += P_GAP + LH;
+  dz.forEach((ln, k) => mixedAt(ln, L + PAD, y + k * LH, Z_SIZE, false, ink));
+  y += dz.length * LH + P_GAP;
+  latin(B_SIZE, false);
+  de.forEach((ln, k) => doc.text(ln, L + PAD, y + k * LH));
+  y += de.length * LH + P_GAP;
+  dm.forEach((ln, k) => doc.text(ln, L + PAD, y + k * LH));
+  setY(d0 + dH + 8);
+}
+
 export function consentPdfFileName(rec = {}) {
   const day = rec.created_at ? String(rec.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10);
   return ('Consent_' + (rec.al_number || 'AL') + '_' + day + (rec.id != null ? '_' + rec.id : ''))
@@ -552,8 +748,16 @@ export async function urlToDataUrl(url) {
 
 export async function downloadConsentPdf(rec, terms) {
   const [photo, sealPhoto] = await Promise.all([urlToDataUrl(rec.photo_url), urlToDataUrl(rec.seal_photo_url)]);
+  // A record signed on the eleven-term form prints that form, all three
+  // languages; an older one prints the five terms its customer agreed to.
+  let consent3 = null;
+  if (consentUsesNewTerms(rec)) {
+    const [t, f] = await Promise.all([import('./consentTerms.js'), import('./consentFont.js')]);
+    consent3 = { head: t.CONSENT_HEAD, terms: t.CONSENT_TERMS, declaration: t.CONSENT_DECLARATION, cjkFont: f.CONSENT_FONT_TTF, ticked: true };
+  }
   const doc = buildConsentPdf(rec, {
-    terms,
+    consent3,
+    terms: consent3 ? [] : terms,
     photoDataUrl: photo,
     sealPhotoDataUrl: sealPhoto,
     photoNote: rec.photo_url && !photo ? 'Sticker photo could not be loaded' : '',

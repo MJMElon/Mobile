@@ -11,6 +11,7 @@ import { useToast } from '../components/Toast';
 import { formatSealRanges, rangeQty, sealNo } from '../lib/sealRanges.js';
 import Icon from '../components/Icon.jsx';
 import { downloadConsentPdf } from '../lib/pdf.js';
+import { CONSENT_DECLARATION, CONSENT_HEAD, CONSENT_LANGS, CONSENT_LANG_LABEL, CONSENT_TERMS } from '../lib/consentTerms.js';
 import { readAllRows, withLiveBalance } from '../lib/alBalance.js';
 
 export default function ConsentPage() {
@@ -24,9 +25,24 @@ const STICKER_PROMPT =
   'Each sticker represents one seedling unit. ' +
   'Return JSON: { "sticker_count": <number>, "confidence": "high"|"medium"|"low", "notes": "<any observations>" }';
 
-// ── Bilingual consent (English / Bahasa Malaysia) ──
-// Terms mirror the official MJM Nursery Customer Consent form.
+// ── The labels of the sign form, in the three languages it offers ──
+// The TERMS the customer ticks are in src/lib/consentTerms.js (the office's
+// eleven-term form, Dec 2026). `terms` and `agree` below are the OLD five
+// terms, kept because a consent signed before 12 Dec 2026 agreed to them
+// and its PDF still prints them (downloadConsentPdf decides by the date).
 const CONSENT_STRINGS = {
+  zh: {
+    tcHeader: '条款与条件',
+    photoTitle: '附上照片 — 封条 / 标签',
+    photoHelp: '拍下油棕苗的标签，AI 会自动点算数量。',
+    tapTitle: '点击拍照',
+    tapSub: '将打开相机拍摄标签',
+    signTitle: '客户签名',
+    signHelp: '客户在下方签名，同意本趟提货的条款。',
+    tickAll: '请逐项勾选全部 11 项条款',
+    cancel: '取消',
+    save: '保存',
+  },
   en: {
     tcHeader: 'Terms & Conditions',
     heading: 'MJM Nursery — Customer Consent',
@@ -44,6 +60,7 @@ const CONSENT_STRINGS = {
     tapSub: 'Camera will open to capture sticker image',
     signTitle: 'Customer Signature',
     signHelp: 'Customer signs below to consent to the collection terms for this trip.',
+    tickAll: 'Tick each of the 11 terms, one by one',
     cancel: 'Cancel',
     save: 'Save',
   },
@@ -64,6 +81,7 @@ const CONSENT_STRINGS = {
     tapSub: 'Kamera akan dibuka untuk menangkap imej pelekat',
     signTitle: 'Tandatangan Pelanggan',
     signHelp: 'Pelanggan menandatangani di bawah untuk bersetuju dengan terma pengambilan bagi perjalanan ini.',
+    tickAll: 'Tandakan kesemua 11 terma, satu persatu',
     cancel: 'Batal',
     save: 'Simpan',
   },
@@ -86,6 +104,24 @@ const SCOPED_CSS = `
 .consent-body { background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:12px; padding:1.1rem; font-size:13px; color:#374151; line-height:1.75; max-height:380px; overflow-y:auto; }
 .cs-lang-btn { font-size:10px; font-weight:900; letter-spacing:.06em; padding:3px 10px; border-radius:9999px; border:1.5px solid #e2e8f0; background:#fff; color:#94a3b8; cursor:pointer; transition:all .15s; }
 .cs-lang-btn.active { background:#059669; border-color:#059669; color:#fff; }
+.cs-form { border:1.5px solid #cbd5e1; border-radius:12px; overflow:hidden; max-height:460px; overflow-y:auto; background:#fff; }
+.cs-form-head { text-align:center; padding:.6rem .8rem; background:#f8fafc; border-bottom:1px solid #e2e8f0; }
+.cs-co { font-size:13px; font-weight:900; color:#111827; }
+.cs-brand { font-size:11px; font-weight:800; color:#38663c; }
+.cs-title { font-size:12px; font-weight:900; color:#111827; margin-top:2px; }
+.cs-row { display:grid; grid-template-columns:36px 1fr 68px; border-bottom:1px solid #e2e8f0; cursor:pointer; }
+.cs-row:nth-of-type(odd):not(.cs-row-head) { background:#f4f8f0; }
+.cs-row > div { padding:.55rem .6rem; }
+.cs-row .cs-no { font-weight:900; font-size:13px; color:#111827; display:flex; align-items:center; justify-content:center; border-right:1px solid #e2e8f0; }
+.cs-row .cs-tick { display:flex; align-items:center; justify-content:center; border-left:1px solid #e2e8f0; text-align:center; }
+.cs-row-head { background:#38663c !important; color:#fff; cursor:default; position:sticky; top:0; z-index:1; }
+.cs-row-head > div, .cs-row-head .cs-no { color:#fff !important; font-size:10px; font-weight:900; text-transform:uppercase; letter-spacing:.04em; display:flex; align-items:center; justify-content:center; text-align:center; }
+.cs-row.cs-on .cs-tick { background:#ecfdf5; }
+.cs-t { font-size:12px; font-weight:900; color:#111827; margin-bottom:3px; }
+.cs-b { font-size:12.5px; color:#374151; line-height:1.6; }
+.cs-warn .cs-t, .cs-warn .cs-b { color:#dc2626; }
+.cs-decl { background:#d9ead3; padding:.7rem .8rem; }
+.cs-decl .cs-t { text-align:center; }
 .consent-body h4 { font-size:11px; font-weight:900; color:#111827; margin:0 0 .5rem; text-transform:uppercase; letter-spacing:.04em; }
 .consent-body p { margin-bottom:.6rem; }
 .consent-body p:last-child { margin-bottom:0; }
@@ -150,8 +186,11 @@ function Consent({ session, userName }) {
   const [signOpen, setSignOpen] = useState(false);
   const [signTitle, setSignTitle] = useState('—');
   const [signQty, setSignQty] = useState(0);
-  const [consentLang, setConsentLang] = useState('en');
-  const [agreed, setAgreed] = useState(false);
+  const [consentLang, setConsentLang] = useState('zh');
+  // One tick per term, the way the office's form is ticked: the customer
+  // cannot sign until every one of the eleven is ticked.
+  const [ticks, setTicks] = useState(() => CONSENT_TERMS.map(() => false));
+  const agreed = ticks.every(Boolean);
   const [hasSig, setHasSig] = useState(false);
   const [photoBase64, setPhotoBase64] = useState(null);
   const [aiStickerCount, setAiStickerCount] = useState(null);
@@ -688,7 +727,7 @@ function Consent({ session, userName }) {
     setSignQty(selectedQty);
 
     // Reset sign modal state
-    setAgreed(false);
+    setTicks(CONSENT_TERMS.map(() => false));
     setHasSig(false);
     setPhotoBase64(null);
     setAiStickerCount(null);
@@ -1227,23 +1266,46 @@ function Consent({ session, userName }) {
               <div className="flex items-center justify-between mb-3">
                 <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5"><Icon name="clipboard" className="w-3.5 h-3.5" /> <span>{s.tcHeader}</span></div>
                 <div className="flex gap-1">
-                  <button type="button" onClick={() => setConsentLang('en')} className={`cs-lang-btn ${consentLang === 'en' ? 'active' : ''}`}>EN</button>
-                  <button type="button" onClick={() => setConsentLang('ms')} className={`cs-lang-btn ${consentLang === 'ms' ? 'active' : ''}`}>BM</button>
+                  {CONSENT_LANGS.map((lg) => (
+                    <button key={lg} type="button" onClick={() => setConsentLang(lg)} className={`cs-lang-btn ${consentLang === lg ? 'active' : ''}`}>{CONSENT_LANG_LABEL[lg]}</button>
+                  ))}
                 </div>
               </div>
-              <div className="consent-body">
-                <h4>{s.heading}</h4>
-                {s.terms.map((term, i) => (
-                  <p key={i} dangerouslySetInnerHTML={{ __html: term }} />
+              <div className="cs-form">
+                <div className="cs-form-head">
+                  <div className="cs-co">{CONSENT_HEAD.company}</div>
+                  <div className="cs-brand">{CONSENT_HEAD.brand}</div>
+                  <div className="cs-title">{CONSENT_HEAD.title[consentLang]}</div>
+                </div>
+                <div className="cs-row cs-row-head">
+                  <div className="cs-no">No.</div>
+                  <div className="cs-txt">{CONSENT_HEAD.terms[consentLang]}</div>
+                  <div className="cs-tick">{CONSENT_HEAD.agree[consentLang]}</div>
+                </div>
+                {CONSENT_TERMS.map((t, i) => (
+                  <label key={i} className={`cs-row ${t.warn ? 'cs-warn' : ''} ${ticks[i] ? 'cs-on' : ''}`}>
+                    <div className="cs-no">{i + 1}</div>
+                    <div className="cs-txt">
+                      <div className="cs-t">{t.title[consentLang]}</div>
+                      <div className="cs-b">{t.body[consentLang]}</div>
+                    </div>
+                    <div className="cs-tick">
+                      <input type="checkbox" checked={ticks[i]} onChange={(e) => { const on = e.target.checked; setTicks((prev) => prev.map((v, k) => (k === i ? on : v))); }} className="w-5 h-5 accent-emerald-600 cursor-pointer" aria-label={'Term ' + (i + 1)} />
+                    </div>
+                  </label>
                 ))}
+                <div className="cs-decl">
+                  <div className="cs-t">【{CONSENT_HEAD.declaration[consentLang]}】</div>
+                  <div className="cs-b">{CONSENT_DECLARATION[consentLang]}</div>
+                </div>
               </div>
             </div>
 
-            {/* Checkbox agree */}
-            <label className="flex items-start gap-3 cursor-pointer select-none">
-              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="w-5 h-5 shrink-0 mt-0.5 accent-emerald-600 cursor-pointer" />
-              <span className="text-sm font-bold text-slate-600 leading-snug">{s.agree}</span>
-            </label>
+            {!agreed && (
+              <div className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                {s.tickAll} ({ticks.filter(Boolean).length}/{CONSENT_TERMS.length})
+              </div>
+            )}
 
             {/* Photo section — stacked above Signature, not side by side */}
             <div className="border-t border-slate-100 pt-5">
