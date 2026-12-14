@@ -27,5 +27,6 @@ is(!/<button/.test(seals), 'no button in the Seals Issued details row');
 is(/\.consent-act-view, \.consent-act-download \{[^}]*#ecfdf5/.test(src) && /\.consent-act-edit \{[^}]*#eff6ff/.test(src), 'View and Download light green, Edit light blue');
 is(/\.consent-act \{[^}]*width:32px; height:32px/.test(src) && /\.consent-act svg \{ width:16px; height:16px/.test(src), 'one square size and one icon size for all three');
 is(/\.consent-actions \{[^}]*flex-wrap:nowrap/.test(src) && /@media \(max-width: 640px\) \{\s*\.consent-actions \{ gap:4px/.test(src), 'one row, tightened on a phone');
+is(/<td className="consent-dt">\{dt\}<\/td>/.test(fn) && /td\.consent-dt[^{]*\{ white-space:nowrap; min-width:150px/.test(src), 'the date and time sit on one line');
 console.log(bad ? `\n${bad} failed` : '\nall passed');
 process.exit(bad ? 1 : 0);

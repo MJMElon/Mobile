@@ -137,6 +137,7 @@ const SCOPED_CSS = `
 .consent-act-edit { border-color:#bfdbfe; background:#eff6ff; color:#1d4ed8; }
 .consent-act-edit:hover:not(:disabled) { background:#dbeafe; }
 .history-table td.consent-actions-cell { vertical-align:middle; text-align:center; }
+.history-table td.consent-dt, .history-table th.consent-dt { white-space:nowrap; min-width:150px; }
 @media (max-width: 640px) {
   .consent-actions { gap:4px; }
 }
@@ -1710,7 +1711,7 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
         <table className="history-table">
           <thead>
             <tr>
-              <th>#</th><th>Date &amp; Time</th><th>Qty</th><th>AI Count</th><th>Signature</th><th style={{ textAlign: 'center' }}>ACTIONS</th>
+              <th>#</th><th className="consent-dt">Date &amp; Time</th><th>Qty</th><th>AI Count</th><th>Signature</th><th style={{ textAlign: 'center' }}>ACTIONS</th>
             </tr>
           </thead>
           <tbody>
@@ -1726,7 +1727,7 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
                 <Fragment key={c.id || i}>
                   <tr>
                     <td className="text-slate-400">{i + 1}</td>
-                    <td>{dt}</td>
+                    <td className="consent-dt">{dt}</td>
                     <td><span className="font-black text-emerald-700">{(c.consent_qty || 0).toLocaleString()}</span></td>
                     <td>{c.ai_sticker_count != null ? <span className="text-blue-700 font-black">{c.ai_sticker_count.toLocaleString()}</span> : '—'}</td>
                     <td>{c.signature_data ? <img src={c.signature_data} style={{ height: '32px', borderRadius: '6px', border: '1px solid #e2e8f0' }} alt="sig" /> : '—'}</td>
