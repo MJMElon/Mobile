@@ -128,7 +128,8 @@ const SCOPED_CSS = `
 .history-table td { padding:8px 12px; border-bottom:1px solid #f1f5f9; font-weight:600; vertical-align:middle; }
 /* Consent History ACTIONS: View, Edit, Download, one row, one size. */
 .consent-actions { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:nowrap; }
-.consent-act { display:inline-flex; align-items:center; justify-content:center; gap:5px; height:32px; min-width:88px; padding:0 10px; border-radius:9px; border:1px solid; font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; cursor:pointer; }
+.consent-act { position:relative; display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:0; border-radius:9px; border:1px solid; cursor:pointer; }
+.consent-act-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .consent-act svg { width:16px; height:16px; flex-shrink:0; }
 .consent-act:disabled { opacity:.45; cursor:not-allowed; }
 .consent-act-view, .consent-act-download { border-color:#a7f3d0; background:#ecfdf5; color:#047857; }
@@ -137,7 +138,6 @@ const SCOPED_CSS = `
 .consent-act-edit:hover:not(:disabled) { background:#dbeafe; }
 .history-table td.consent-actions-cell { vertical-align:middle; text-align:center; }
 @media (max-width: 640px) {
-  .consent-act { min-width:0; height:30px; padding:0 8px; gap:4px; font-size:9px; }
   .consent-actions { gap:4px; }
 }
 .photo-area { border:2px dashed #cbd5e1; border-radius:16px; background:#f8fafc; text-align:center; padding:.9rem; cursor:pointer; transition:all .2s; }
@@ -1742,28 +1742,31 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
                           className="consent-act consent-act-view"
                           onClick={() => c.seal_photo_url && onViewPhoto(c.seal_photo_url)}
                           disabled={!c.seal_photo_url}
+                          aria-label="View"
                           title={c.seal_photo_url ? 'View seal receipt photo' : 'No seal receipt photo on this consent'}
                         >
-                          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg> View
+                          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg><span className="consent-act-label">View</span>
                         </button>
                         <button
                           type="button"
                           className="consent-act consent-act-edit"
                           onClick={() => canEdit && onEditSeals(c)}
                           disabled={!canEdit}
+                          aria-label="Edit"
                           title={canEdit ? 'Edit seal numbers' : (isAdmin ? 'Nothing to edit on this consent' : 'Only an admin can edit seal numbers')}
                         >
-                          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg> Edit
+                          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg><span className="consent-act-label">Edit</span>
                         </button>
                         <button
                           type="button"
                           className="consent-act consent-act-download"
                           onClick={() => downloadPdf(c, c.id ?? i)}
                           disabled={pdfBusy != null}
+                          aria-label="Download"
                           title="Download this consent as a PDF"
                           style={{ cursor: pdfBusy != null ? 'wait' : 'pointer' }}
                         >
-                          {pdfBusy === (c.id ?? i) ? 'Making…' : (<><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" /></svg> Download</>)}
+                          {pdfBusy === (c.id ?? i) ? <span style={{ fontSize: '9px', fontWeight: 900 }}>…</span> : (<><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" /></svg><span className="consent-act-label">Download</span></>)}
                         </button>
                       </div>
                     </td>
