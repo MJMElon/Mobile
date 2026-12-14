@@ -26,7 +26,9 @@ is(/downloadPdf\(c, c\.id \?\? i\)/.test(cell), 'Download still builds the PDF')
 is(!/<button/.test(seals), 'no button in the Seals Issued details row');
 is(/\.consent-act-view, \.consent-act-download \{[^}]*#ecfdf5/.test(src) && /\.consent-act-edit \{[^}]*#eff6ff/.test(src), 'View and Download light green, Edit light blue');
 is(/\.consent-act \{[^}]*width:32px; height:32px/.test(src) && /\.consent-act svg \{ width:16px; height:16px/.test(src), 'one square size and one icon size for all three');
-is(/\.consent-actions \{[^}]*flex-wrap:nowrap/.test(src) && /@media \(max-width: 640px\) \{\s*\.consent-actions \{ gap:4px/.test(src), 'one row, tightened on a phone');
-is(/<td className="consent-dt">\{dt\}<\/td>/.test(fn) && /td\.consent-dt[^{]*\{ white-space:nowrap; min-width:150px/.test(src), 'the date and time sit on one line');
+is(/\.consent-actions \{[^}]*flex-wrap:nowrap/.test(src) && /@media \(max-width: 640px\) \{[^@]*\.consent-act \{ width:26px/.test(src), 'one row, tightened on a phone');
+is(/className="consent-sig"/.test(fn) && /@media \(max-width: 640px\) \{[^@]*\.consent-sig \{ height:18px; max-width:34px/.test(src), 'the signature is a small thumbnail on a phone');
+is(/@media \(max-width: 640px\) \{[^@]*td\.consent-dt[^}]*min-width:0/.test(src) && /className="ch-short">\{dtShort\}/.test(fn), 'a phone gets the short date, still on one line');
+is(/<td className="consent-dt"><span className="ch-full">\{dt\}/.test(fn) && /td\.consent-dt[^{]*\{ white-space:nowrap; min-width:150px/.test(src), 'the date and time sit on one line');
 console.log(bad ? `\n${bad} failed` : '\nall passed');
 process.exit(bad ? 1 : 0);

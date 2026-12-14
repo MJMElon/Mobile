@@ -138,8 +138,26 @@ const SCOPED_CSS = `
 .consent-act-edit:hover:not(:disabled) { background:#dbeafe; }
 .history-table td.consent-actions-cell { vertical-align:middle; text-align:center; }
 .history-table td.consent-dt, .history-table th.consent-dt { white-space:nowrap; min-width:150px; }
+/* The signature is a thumbnail: wide enough to recognise, small enough
+   that the row fits a phone without sliding sideways. */
+.ch-short { display:none; }
+.consent-sig { display:block; height:28px; width:auto; max-width:64px; object-fit:contain; border-radius:6px; border:1px solid #e2e8f0; background:#fff; }
 @media (max-width: 640px) {
-  .consent-actions { gap:4px; }
+  .history-table th, .history-table td { padding:6px 4px; }
+  .history-table td { font-size:10.5px; }
+  .history-table th { font-size:8px; letter-spacing:.04em; }
+  .history-table td.consent-dt, .history-table th.consent-dt { min-width:0; }
+  .consent-sig { height:18px; max-width:34px; }
+  .ch-full { display:none; }
+  .ch-short { display:inline; }
+  .consent-actions { gap:3px; }
+  .consent-act { width:26px; height:26px; border-radius:7px; }
+  .consent-act svg { width:14px; height:14px; }
+}
+@media (max-width: 380px) {
+  .history-table th, .history-table td { padding:6px 2px; }
+  .consent-act { width:24px; height:24px; }
+  .consent-actions { gap:2px; }
 }
 .photo-area { border:2px dashed #cbd5e1; border-radius:16px; background:#f8fafc; text-align:center; padding:.9rem; cursor:pointer; transition:all .2s; }
 .photo-area:hover { border-color:#10b981; background:#ecfdf5; }
@@ -1711,7 +1729,7 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
         <table className="history-table">
           <thead>
             <tr>
-              <th>#</th><th className="consent-dt">Date &amp; Time</th><th>Qty</th><th>AI Count</th><th>Signature</th><th style={{ textAlign: 'center' }}>ACTIONS</th>
+              <th>#</th><th className="consent-dt">Date &amp; Time</th><th>Qty</th><th>AI Count</th><th><span className="ch-full">Signature</span><span className="ch-short">Sign</span></th><th style={{ textAlign: 'center' }}>ACTIONS</th>
             </tr>
           </thead>
           <tbody>
@@ -1720,6 +1738,11 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
               // consent with seals issued, or one with a quantity and no seals.
               const hasSeals = Array.isArray(c.seal_ranges) && c.seal_ranges.length > 0;
               const canEdit = isAdmin && (hasSeals || (c.issue_type !== 'sticker' && (c.consent_qty || 0) > 0));
+              // A phone gets the same day and time, written shorter (14/12/26 10:30).
+              const dtShort = c.created_at
+                ? (() => { const d = new Date(c.created_at); const z = (n) => String(n).padStart(2, '0');
+                    return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); })()
+                : '—';
               const dt = c.created_at
                 ? new Date(c.created_at).toLocaleString('en-MY', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
                 : '—';
@@ -1727,10 +1750,10 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
                 <Fragment key={c.id || i}>
                   <tr>
                     <td className="text-slate-400">{i + 1}</td>
-                    <td className="consent-dt">{dt}</td>
+                    <td className="consent-dt"><span className="ch-full">{dt}</span><span className="ch-short">{dtShort}</span></td>
                     <td><span className="font-black text-emerald-700">{(c.consent_qty || 0).toLocaleString()}</span></td>
                     <td>{c.ai_sticker_count != null ? <span className="text-blue-700 font-black">{c.ai_sticker_count.toLocaleString()}</span> : '—'}</td>
-                    <td>{c.signature_data ? <img src={c.signature_data} style={{ height: '32px', borderRadius: '6px', border: '1px solid #e2e8f0' }} alt="sig" /> : '—'}</td>
+                    <td>{c.signature_data ? <img src={c.signature_data} className="consent-sig" alt="sig" /> : '—'}</td>
                     {/* ACTIONS: View, Edit, Download in one row. View opens the seal
                         receipt photo; Edit is the seal numbers, admin only, as
                         before; Download is the consent PDF. A button with
