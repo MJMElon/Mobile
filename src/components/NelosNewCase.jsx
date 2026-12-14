@@ -21,9 +21,7 @@
                   a Work list full of jobs this system does not solve, is
                   two instructions where there is one question. See showDest
                   in shared_nelos_dock.js, which is the same rule.
-     PIC          the people pinned to that system in nelos_handlers, by
-                  name. Optional: a case with nobody on it is the system's
-                  to pick up, which is how the queue is meant to work.
+     (No PIC: the office took it off, Dec 2026. The system's handlers all see it.)
      Nursery      then the plots that nursery actually has.
      Photo        one picture, into the public nelos-photos bucket.
      Remarks      what you saw.
@@ -85,11 +83,9 @@ export default function NelosNewCase({ module: sourceModule, me, onClose }) {
      screen is dead for anything raised here. Fails soft: no table, no
      rules, and the destination stays wherever the person left it. */
   const [routes, setRoutes] = useState([]);
-  const [people, setPeople] = useState([]);
 
   const [assignTo, setAssignTo] = useState('');
   const [work, setWork] = useState('');
-  const [pic, setPic] = useState('');
   const [nursery, setNursery] = useState('');
   const [plot, setPlot] = useState('');
   /* Starts as the four ranges so the picker works on the first paint, and is
@@ -146,10 +142,9 @@ export default function NelosNewCase({ module: sourceModule, me, onClose }) {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
 
-  /* Systems, case titles and people, all three read once. Each fails on its
+  /* Systems and case titles, read once. Each fails on its
      own terms: no modules leaves the five above, no categories turns Work
-     into a free-text line, no people leaves the case unassigned — which is
-     a valid case, not a blocked form. */
+     into a free-text line. Neither blocks the form. */
   useEffect(() => {
     let alive = true;
 
@@ -195,31 +190,6 @@ export default function NelosNewCase({ module: sourceModule, me, onClose }) {
         if (!alive || error) return;
         setCats(data || []);
       });
-
-    /* nelos_handlers, not the nelos_people() RPC: that one is admin-only
-       (it checks manage_users or nelos admin), and anybody entitled to
-       raise a case needs to be able to name who should get it. The table
-       is readable by any authenticated user and carries the pin this
-       needs. */
-    /* `*`, so seat_no comes with it: the PIC the office sets on Case
-       Routing is a SEAT ("Admin 2") and the box on this form is a PERSON,
-       so the seat has to be resolved to whoever holds it. Naming seat_no
-       on a database without it would empty the whole PIC list rather than
-       leave out one field. */
-    /* nelos_seat_holders first: every seat, home AND the other systems a
-       person sits in (shared/RUN_ME_nelos_handler_many_systems.sql in the
-       office repository), in the columns nelos_handlers has. A database
-       before that file has no view, and the old table answers. */
-    supabase
-      .from('nelos_seat_holders')
-      .select('*')
-      .then(({ data, error }) => (error
-        ? supabase.from('nelos_handlers').select('*')
-        : { data, error }))
-      .then(({ data, error }) => {
-        if (!alive || error) return;
-        setPeople(data || []);
-      }, () => {});
 
     return () => {
       alive = false;
@@ -275,32 +245,10 @@ export default function NelosNewCase({ module: sourceModule, me, onClose }) {
   const defaultRouteFor = () =>
     routes.find((r) => r.source_module === sourceModule && !r.category) || null;
 
-  /* WHO HOLDS A SEAT, e.g. who "Admin 2" is. The office sets the PIC as a
-     seat, because a seat is a job and outlasts whoever sits in it; this
-     form names a person. Nobody in that seat answers empty, which leaves
-     the PIC unset — and no PIC has always meant the whole queue. */
-  const seatHolder = (key, seatNo) => {
-    if (!key || seatNo == null || seatNo === '') return '';
-    const p = people.find((x) => x.primary_module === key
-                              && Number(x.seat_no) === Number(seatNo));
-    return p ? String(p.user_id) : '';
-  };
-  /* Sorted by name inside the system, which is what makes a list of people
-     scannable — the pin decides who is in it, the name decides the order. */
-  const picsFor = assignTo
-    ? people
-        .filter((p) => p.primary_module === assignTo)
-        .map((p) => ({ id: p.user_id, name: p.full_name || p.email || 'Unnamed' }))
-        .sort((a, b) => a.name.localeCompare(b.name))
-    : [];
-
-  /* Changing the system invalidates the PIC, which belongs to it. THE WORK
-     ALWAYS SURVIVES now: the list is the titles this system may raise, so
-     the destination cannot change it, and clearing the work would throw
-     away an answer nothing had invalidated. */
+  /* Changing the system. THE WORK ALWAYS SURVIVES: the list is the titles
+     this system may raise, so the destination cannot change it. */
   function pickAssignTo(key) {
     setAssignTo(key);
-    setPic('');
   }
 
   /* CHOOSING THE WORK SAYS WHERE IT GOES, because that is what the office
@@ -337,7 +285,7 @@ export default function NelosNewCase({ module: sourceModule, me, onClose }) {
       // answer, not an answer of nobody, so both boxes are left alone.
       if (cats.length || routes.length) {
         const home = sourceModule === 'nelos' ? '' : sourceModule;
-        if (home !== assignTo) { setAssignTo(home); setPic(''); }
+        if (home !== assignTo) setAssignTo(home);
       }
       return;
     }
@@ -345,36 +293,6 @@ export default function NelosNewCase({ module: sourceModule, me, onClose }) {
     const movedTo = dest !== assignTo;
     if (movedTo) setAssignTo(dest);
 
-    /* The PIC the office named, resolved from the seat where it is one.
-       Applied where the destination just MOVED — which takes the old PIC
-       with it, a person pinned to the system this was going to not being in
-       the one it is going to now — or where nobody has been chosen yet. A
-       choice somebody made against a destination that has not moved is
-       theirs and stands.
-
-       CHECKED AGAINST THE PEOPLE, not against the dropdown: setAssignTo has
-       not taken effect yet at this point, so the list on screen is still
-       the old system's. A PIC the office named who is not pinned to the
-       destination names nobody, and the whole queue takes the case. */
-    const named = row && row.pic_user_id && people.some(
-      (p) => String(p.user_id) === String(row.pic_user_id) && p.primary_module === dest)
-      ? String(row.pic_user_id) : '';
-    const want = named || seatHolder(dest, row?.pic_seat_no);
-    if (want && (movedTo || !pic)) setPic(want);
-    else if (movedTo) setPic('');
-  }
-
-  /* THE SEAT THE OFFICE SET FOR THE CHOSEN WORK, and only while the
-     destination is still the one the title names. Overriding Assign to
-     sends this one case to another system, where that number is a
-     different person or nobody at all, so the seat does not travel with
-     it and the whole of the new queue takes the case. SHARED RULE:
-     seatOfWork() in the office dock. */
-  function seatFromWork() {
-    const row = worksFor.find((c) => c.name === work) || null;
-    if (!row || row.pic_seat_no == null) return null;
-    if (assignTo !== row.module_key) return null;
-    return Number(row.pic_seat_no);
   }
 
   /* WHO SOLVES IT IS SHOWN ONCE THERE IS SOMETHING TO SHOW — a work has
@@ -479,7 +397,6 @@ export default function NelosNewCase({ module: sourceModule, me, onClose }) {
         photoUrl = supabase.storage.from('nelos-photos').getPublicUrl(path).data.publicUrl;
       }
 
-      const picRow = picsFor.find((p) => p.id === pic);
       const row = {
         title: title.slice(0, 300),
         description: remarks,
@@ -490,23 +407,12 @@ export default function NelosNewCase({ module: sourceModule, me, onClose }) {
         assigned_module: assignTo,
         nursery_name: nursery || null,
         plot_name: plot || null,
-        assignee_id: picRow?.id || null,
-        assignee_name: picRow?.name || null,
         due_date: dueFromWork(),
         raised_by: me.name,
         raised_by_id: me.id,
       };
-      /* THE SEAT, so the office setting actually reaches the case. The
-         trigger cannot supply it: it returns early on a case that already
-         names its queue — routing is the default, not a rule — and this
-         form always names one, so a PIC set as "Admin 2" on Case Routing
-         had never once landed on a case raised from a form. NULL there
-         means the whole queue, which is what no PIC means and stays the
-         default, so it is only sent when there is one — a database without
-         the column still takes the insert. SHARED RULE: submitCase() in
-         the office dock. */
-      const seatNo = seatFromWork();
-      if (seatNo != null) row.assigned_seat_no = seatNo;
+      /* NO PIC AND NO SEAT: the office took the PIC off (Dec 2026). The
+         case lands with the system and every handler there sees it. */
 
       // photo_url arrives with migration_nelos_case_tools.sql. Only send the
       // column when there is a photo, so a database without it still takes
@@ -585,20 +491,6 @@ export default function NelosNewCase({ module: sourceModule, me, onClose }) {
               ))}
             </CfSelect>
 
-            <label className="nc-label" htmlFor="nnc-pic">PIC</label>
-            <CfSelect
-              id="nnc-pic"
-              value={pic}
-              onChange={(e) => setPic(e.target.value)}
-              disabled={!assignTo}
-            >
-              <option value="">
-                {assignTo && !picsFor.length ? 'Nobody pinned to this system yet' : 'Anyone in that system'}
-              </option>
-              {picsFor.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </CfSelect>
           </>
         )}
 

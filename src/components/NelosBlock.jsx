@@ -262,7 +262,6 @@ function Row({ c, onOpen }) {
           <span className="nelos-chip">{SOURCE_LABEL[c.source_module] || c.source_module || ''}</span>
           {bits.map((b) => <span key={b}> · {b}</span>)}
           {c.due_date && <> · {dueText(c.due_date)}</>}
-          {!c.assignee_name && <> · <em>unassigned</em></>}
         </span>
       </span>
     </button>

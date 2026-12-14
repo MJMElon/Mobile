@@ -232,8 +232,9 @@ export default function NelosCase({ caseId, me, onClose }) {
         <div className="nc-fact"><div className="nc-k">Nursery (Plot)</div><div className="nc-v">{where || '—'}</div></div>
         <div className="nc-fact"><div className="nc-k">Assigned to</div>
           <div className="nc-v">{SOURCE_LABEL[c.assigned_module || c.source_module] || c.assigned_module || c.source_module || '—'}</div></div>
-        <div className="nc-fact"><div className="nc-k">PIC</div>
-          <div className="nc-v">{c.assignee_name || <em>Unassigned</em>}</div></div>
+        {/* Only an older case names a PIC; the office took it off new ones. */}
+        {c.assignee_name && <div className="nc-fact"><div className="nc-k">PIC</div>
+          <div className="nc-v">{c.assignee_name}</div></div>}
       </div>
 
       {/* WHERE, as a coordinate, when the person raising it said. Optional
