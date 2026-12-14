@@ -40,7 +40,7 @@ const REC = {
 (async () => {
   // ── 1. The button is on every row of the history ──
   is(/import \{ downloadConsentPdf \} from '\.\.\/lib\/pdf\.js'/.test(page), true, 'the page imports the builder');
-  is(/<th>PDF<\/th>/.test(page), true, 'the history has a PDF column');
+  is(/>ACTIONS<\/th>/.test(page), true, 'the history has an ACTIONS column that holds the download');
   is(/onClick=\{\(\) => downloadPdf\(c, /.test(page), true, 'each row has a button that downloads its own record');
   is(/colSpan=\{6\}/.test(page) && !/colSpan=\{5\}/.test(page), true, 'the seal line under a row spans the new column');
   is(/items: CONSENT_STRINGS\[lang\]\.terms/.test(page), true, 'the terms on paper are the form\'s own words');

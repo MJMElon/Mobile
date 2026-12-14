@@ -126,9 +126,20 @@ const SCOPED_CSS = `
 .history-table { width:100%; border-collapse:collapse; font-size:12px; }
 .history-table th { background:#f8fafc; padding:8px 12px; text-align:left; font-size:9px; text-transform:uppercase; letter-spacing:.08em; font-weight:900; color:#64748b; border-bottom:2px solid #e2e8f0; }
 .history-table td { padding:8px 12px; border-bottom:1px solid #f1f5f9; font-weight:600; vertical-align:middle; }
-.consent-pdf-btn { display:inline-flex; align-items:center; gap:5px; padding:6px 11px; border-radius:9px; border:1px solid #a7f3d0; background:#ecfdf5; color:#047857; font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; }
-.consent-pdf-btn:hover:not(:disabled) { background:#d1fae5; }
-.consent-pdf-btn:disabled { opacity:.55; }
+/* Consent History ACTIONS: View, Edit, Download, one row, one size. */
+.consent-actions { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:nowrap; }
+.consent-act { display:inline-flex; align-items:center; justify-content:center; gap:5px; height:32px; min-width:88px; padding:0 10px; border-radius:9px; border:1px solid; font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; cursor:pointer; }
+.consent-act svg { width:16px; height:16px; flex-shrink:0; }
+.consent-act:disabled { opacity:.45; cursor:not-allowed; }
+.consent-act-view, .consent-act-download { border-color:#a7f3d0; background:#ecfdf5; color:#047857; }
+.consent-act-view:hover:not(:disabled), .consent-act-download:hover:not(:disabled) { background:#d1fae5; }
+.consent-act-edit { border-color:#bfdbfe; background:#eff6ff; color:#1d4ed8; }
+.consent-act-edit:hover:not(:disabled) { background:#dbeafe; }
+.history-table td.consent-actions-cell { vertical-align:middle; text-align:center; }
+@media (max-width: 640px) {
+  .consent-act { min-width:0; height:30px; padding:0 8px; gap:4px; font-size:9px; }
+  .consent-actions { gap:4px; }
+}
 .photo-area { border:2px dashed #cbd5e1; border-radius:16px; background:#f8fafc; text-align:center; padding:.9rem; cursor:pointer; transition:all .2s; }
 .photo-area:hover { border-color:#10b981; background:#ecfdf5; }
 .photo-area.has-photo { border-style:solid; border-color:#10b981; padding:.5rem; }
@@ -1699,11 +1710,15 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
         <table className="history-table">
           <thead>
             <tr>
-              <th>#</th><th>Date &amp; Time</th><th>Qty</th><th>AI Count</th><th>Signature</th><th>PDF</th>
+              <th>#</th><th>Date &amp; Time</th><th>Qty</th><th>AI Count</th><th>Signature</th><th style={{ textAlign: 'center' }}>ACTIONS</th>
             </tr>
           </thead>
           <tbody>
             {history.map((c, i) => {
+              // Edit is offered exactly where it was before: an admin, on a
+              // consent with seals issued, or one with a quantity and no seals.
+              const hasSeals = Array.isArray(c.seal_ranges) && c.seal_ranges.length > 0;
+              const canEdit = isAdmin && (hasSeals || (c.issue_type !== 'sticker' && (c.consent_qty || 0) > 0));
               const dt = c.created_at
                 ? new Date(c.created_at).toLocaleString('en-MY', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
                 : '—';
@@ -1715,22 +1730,42 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
                     <td><span className="font-black text-emerald-700">{(c.consent_qty || 0).toLocaleString()}</span></td>
                     <td>{c.ai_sticker_count != null ? <span className="text-blue-700 font-black">{c.ai_sticker_count.toLocaleString()}</span> : '—'}</td>
                     <td>{c.signature_data ? <img src={c.signature_data} style={{ height: '32px', borderRadius: '6px', border: '1px solid #e2e8f0' }} alt="sig" /> : '—'}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="consent-pdf-btn"
-                        onClick={() => downloadPdf(c, c.id ?? i)}
-                        disabled={pdfBusy != null}
-                        title="Download this consent as a PDF"
-                        style={{ cursor: pdfBusy != null ? 'wait' : 'pointer' }}
-                      >
-                        {pdfBusy === (c.id ?? i) ? 'Making…' : (
-                          <>
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3M6 20h12a2 2 0 002-2V8l-6-6H6a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
-                            PDF
-                          </>
-                        )}
-                      </button>
+                    {/* ACTIONS: View, Edit, Download in one row. View opens the seal
+                        receipt photo; Edit is the seal numbers, admin only, as
+                        before; Download is the consent PDF. A button with
+                        nothing to act on is drawn disabled, so every row keeps
+                        the same three in the same places. */}
+                    <td className="consent-actions-cell">
+                      <div className="consent-actions">
+                        <button
+                          type="button"
+                          className="consent-act consent-act-view"
+                          onClick={() => c.seal_photo_url && onViewPhoto(c.seal_photo_url)}
+                          disabled={!c.seal_photo_url}
+                          title={c.seal_photo_url ? 'View seal receipt photo' : 'No seal receipt photo on this consent'}
+                        >
+                          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg> View
+                        </button>
+                        <button
+                          type="button"
+                          className="consent-act consent-act-edit"
+                          onClick={() => canEdit && onEditSeals(c)}
+                          disabled={!canEdit}
+                          title={canEdit ? 'Edit seal numbers' : (isAdmin ? 'Nothing to edit on this consent' : 'Only an admin can edit seal numbers')}
+                        >
+                          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg> Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="consent-act consent-act-download"
+                          onClick={() => downloadPdf(c, c.id ?? i)}
+                          disabled={pdfBusy != null}
+                          title="Download this consent as a PDF"
+                          style={{ cursor: pdfBusy != null ? 'wait' : 'pointer' }}
+                        >
+                          {pdfBusy === (c.id ?? i) ? 'Making…' : (<><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" /></svg> Download</>)}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                   <tr>
@@ -1743,36 +1778,6 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
                             </div>
                             <div className="text-[11px] font-mono font-bold text-slate-600 break-words">{formatSealRanges(c.seal_ranges)}</div>
                           </div>
-                          {/* Edit sits beside View -- both are icon-only,
-                              same size, so the two actions on this row read
-                              as one group. */}
-                          <div className="shrink-0 flex items-center gap-2">
-                            {isAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => onEditSeals(c)}
-                                title="Edit seal numbers"
-                                className="w-9 h-9 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 flex items-center justify-center text-blue-600"
-                                style={{ cursor: 'pointer' }}
-                              >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                              </button>
-                            )}
-                            {c.seal_photo_url && (
-                              <button
-                                type="button"
-                                onClick={() => onViewPhoto(c.seal_photo_url)}
-                                title="View seal receipt photo"
-                                className="w-9 h-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-500"
-                                style={{ cursor: 'pointer' }}
-                              >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                </svg>
-                              </button>
-                            )}
-                          </div>
                         </div>
                       ) : c.issue_type === 'sticker' ? (
                         <div className="px-4 pt-2">
@@ -1783,20 +1788,7 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
                             <div className="text-[11px] font-mono font-bold text-slate-600">{c.sticker_start}–{c.sticker_end}</div>
                           )}
                         </div>
-                      ) : (
-                        isAdmin && (c.consent_qty || 0) > 0 && (
-                          <div className="px-4 pt-2">
-                            <button
-                              type="button"
-                              onClick={() => onEditSeals(c)}
-                              className="text-[10px] font-black text-slate-500 bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-full border border-slate-200 uppercase tracking-widest"
-                              style={{ cursor: 'pointer' }}
-                            >
-                              + Seal Number
-                            </button>
-                          </div>
-                        )
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 </Fragment>
