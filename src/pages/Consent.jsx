@@ -126,7 +126,7 @@ const SCOPED_CSS = `
 .history-table { width:100%; border-collapse:collapse; font-size:12px; }
 .history-table th { background:#f8fafc; padding:8px 12px; text-align:left; font-size:9px; text-transform:uppercase; letter-spacing:.08em; font-weight:900; color:#64748b; border-bottom:2px solid #e2e8f0; }
 .history-table td { padding:8px 12px; border-bottom:1px solid #f1f5f9; font-weight:600; vertical-align:middle; }
-/* Consent History ACTIONS: View, Edit, Download, one row, one size. */
+/* Consent History ACTIONS: View and Download, one row, one size. */
 .consent-actions { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:nowrap; }
 .consent-act { position:relative; display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:0; border-radius:9px; border:1px solid; cursor:pointer; }
 .consent-act-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
@@ -134,8 +134,6 @@ const SCOPED_CSS = `
 .consent-act:disabled { opacity:.45; cursor:not-allowed; }
 .consent-act-view, .consent-act-download { border-color:#a7f3d0; background:#ecfdf5; color:#047857; }
 .consent-act-view:hover:not(:disabled), .consent-act-download:hover:not(:disabled) { background:#d1fae5; }
-.consent-act-edit { border-color:#bfdbfe; background:#eff6ff; color:#1d4ed8; }
-.consent-act-edit:hover:not(:disabled) { background:#dbeafe; }
 .history-table td.consent-actions-cell { vertical-align:middle; text-align:center; }
 .history-table td.consent-dt, .history-table th.consent-dt { white-space:nowrap; min-width:150px; }
 /* The signature is a thumbnail: wide enough to recognise, small enough
@@ -245,117 +243,10 @@ function Consent({ session, userName }) {
   const sealPhotoInputRef = useRef(null);
   const { checks: sealChecks, reset: resetSealChecks } = useSealChecks(sealRows, 'consent');
 
-  // ── Admin: edit seal numbers after the fact, view the receipt photo ──
-  // Same top-level admin flag DoSigning.jsx checks (shared_profiles
-  // permissions.manage_users -- the same flag mjm-ai-system's own pages
-  // check) reused here rather than inventing a separate one.
-  const [isAdmin, setIsAdmin] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const { data: profile } = await supabase
-        .from('shared_profiles')
-        .select('permissions')
-        .eq('id', session.user.id)
-        .maybeSingle();
-      if (!cancelled) setIsAdmin(!!profile?.permissions?.manage_users);
-    })();
-    return () => { cancelled = true; };
-  }, [session]);
-
+  // Seal numbers are not edited here: Seal Manage (Seal used) edits and
+  // deletes them, on the consent, the FC scan log and the DO together.
   const [photoViewer, setPhotoViewer] = useState(null); // a seal_photo_url, or null
 
-  // The consent row currently being corrected, or null. Seeded from its own
-  // seal_ranges on open, so cancelling just drops this state and touches
-  // nothing.
-  const [editingConsent, setEditingConsent] = useState(null);
-  const [editRows, setEditRows] = useState(() => [newSealRow()]);
-  // Keys present when the editor opened -- a row still carrying one of
-  // these is the consent's OWN existing allocation, not something to warn
-  // about (see coveredByOriginal below, for the case where a row changed
-  // but still overlaps what was already its own).
-  const [editOriginalKeys, setEditOriginalKeys] = useState(() => new Set());
-  const [editSaving, setEditSaving] = useState(false);
-  // Checked only for rows that are NEW or CHANGED -- an unedited row would
-  // otherwise come back "already belongs to" itself, since its own
-  // allocation is still sitting in seal_allocations until the save lands.
-  const editRowsToCheck = editRows.filter((r) => !editOriginalKeys.has(readSealRow(r).key));
-  const { checks: editChecks, reset: resetEditChecks } = useSealChecks(editRowsToCheck, 'consent');
-
-  function openEditSeals(c) {
-    const rows = Array.isArray(c.seal_ranges) && c.seal_ranges.length
-      ? c.seal_ranges.map((r) => ({ ...newSealRow(), start: r.start, end: r.end }))
-      : [newSealRow()];
-    setEditingConsent(c);
-    setEditRows(rows);
-    setEditOriginalKeys(new Set(rows.map((r) => readSealRow(r).key).filter(Boolean)));
-    resetEditChecks();
-  }
-  function closeEditSeals() {
-    setEditingConsent(null);
-  }
-
-  // A conflict hit that falls entirely inside one of the consent's OWN
-  // original ranges is this consent's own allocation, not another one's --
-  // seal_check_range has no consent_id to filter on, so this is read off
-  // the numbers themselves.
-  function coveredByOriginal(fromCode, toCode) {
-    const f = sealNo(fromCode), t = sealNo(toCode);
-    if (f == null || t == null || !editingConsent) return false;
-    return (editingConsent.seal_ranges || []).some((r) => {
-      const rs = sealNo(r.start), re = sealNo(r.end);
-      return rs != null && re != null && f >= rs && t <= re;
-    });
-  }
-
-  const editRead = editRows.map(readSealRow);
-  const editRanges = sealRangesOf(editRows);
-  const editTotal = editRanges.reduce((sum, r) => sum + rangeQty(r.start, r.end), 0);
-  const editOverlaps = overlappingRows(editRows);
-  const editIncomplete = editRead.some((rd) => rd.bad);
-  const editConflicts = editRead
-    .filter((rd) => rd.key && !editOriginalKeys.has(rd.key))
-    .flatMap((rd) => {
-      const c = editChecks[rd.key];
-      return c && c.state === 'done'
-        ? (c.rows || []).filter((x) => x.problem === 'allocated' && !coveredByOriginal(x.from_code, x.to_code))
-        : [];
-    });
-  // A consent's seal tracking is optional (see the comment on sealRows
-  // above) -- clearing every range is a valid "no seal data" state and is
-  // not held to the qty rule below. Any ranges left on the form DO have to
-  // sum to exactly what this consent was for: an edit corrects WHICH
-  // seals, never how many.
-  const editQtyMismatch = editRanges.length > 0 && editingConsent && editTotal !== (editingConsent.consent_qty || 0);
-  const editReady = !!editingConsent && !editIncomplete && !editOverlaps.size && !editConflicts.length && !editQtyMismatch;
-
-  async function saveEditSeals() {
-    if (!editingConsent || !editReady || editSaving) return;
-    if (!isOnline()) {
-      showToast('📴 You need a connection to save a seal number correction');
-      return;
-    }
-    setEditSaving(true);
-    const consent = editingConsent;
-    try {
-      const { error } = await supabase
-        .from('mobile_consent_records')
-        .update({ seal_ranges: editRanges })
-        .eq('id', consent.id);
-      if (error) throw error;
-      // The seal_sync_consent trigger re-derives seal_allocations from the
-      // new seal_ranges the instant this UPDATE lands -- the FC Portal's
-      // scan screen and the Seal Management page both read off that table
-      // (or the consent row itself), so neither needs a separate push.
-      showToast('✅ Seal numbers updated');
-      setEditingConsent(null);
-      await loadConsentHistory(consent.al_number);
-    } catch (e) {
-      showToast('❌ Could not update: ' + (e && e.message ? e.message : e));
-    } finally {
-      setEditSaving(false);
-    }
-  }
 
   // ── Barcode modal ──
   const [barcodeOpen, setBarcodeOpen] = useState(false);
@@ -1262,8 +1153,6 @@ function Consent({ session, userName }) {
               <ConsentHistory
                 history={history}
                 err={historyErr}
-                isAdmin={isAdmin}
-                onEditSeals={openEditSeals}
                 onViewPhoto={setPhotoViewer}
               />
             </div>
@@ -1592,82 +1481,6 @@ function Consent({ session, userName }) {
         </div>
       </div>
 
-      {/* ══ EDIT SEAL NUMBERS (ADMIN) ══ — corrects which seals this
-          consent's seal_ranges names, never how many: the qty rule below
-          holds the total to what the customer actually consented for.
-          Saving writes straight to mobile_consent_records.seal_ranges,
-          which the seal_sync_consent trigger already re-derives
-          seal_allocations from on every UPDATE -- the FC Portal's scan
-          screen and the Seal Management page both read off that, so an
-          amendment here reaches both without a separate push. */}
-      <div className={`modal-overlay ${editingConsent ? 'open' : ''}`} style={{ zIndex: 255 }} onClick={closeEditSeals}>
-        <div className="modal-box" style={{ maxWidth: '560px' }} onClick={(e) => e.stopPropagation()}>
-          <div style={{ background: 'linear-gradient(135deg,#0f172a,#1e293b)' }} className="p-6 rounded-t-[24px] flex justify-between items-start">
-            <div>
-              <div className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-1 flex items-center gap-1.5"><Icon name="pen" className="w-3.5 h-3.5" /> Edit Seal Numbers</div>
-              <div className="text-lg font-black text-white">{editingConsent ? (editingConsent.al_number + ' — ' + (editingConsent.customer_name || '')) : '—'}</div>
-              <div className="text-[11px] font-bold text-slate-400 mt-1">
-                Consent qty: <span className="text-blue-400">{(editingConsent?.consent_qty || 0).toLocaleString()}</span> seedlings
-              </div>
-            </div>
-            <button onClick={closeEditSeals} className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white font-black text-lg flex items-center justify-center transition-colors shrink-0 ml-4">×</button>
-          </div>
-
-          <div className="p-5 sm:p-6 space-y-4">
-            <p className="text-[10px] font-bold text-slate-400">
-              Correcting a seal number that was scanned or keyed wrong. Clearing every row removes seal
-              tracking from this consent; any ranges left on the form must sum to the consent qty above.
-            </p>
-
-            {editingConsent && (
-              <SealRangeInput
-                rows={editRows}
-                onChange={setEditRows}
-                disabled={editSaving}
-                notes={(rd) => {
-                  const c = editChecks[rd.key];
-                  if (!c || c.state !== 'done') return null;
-                  const hits = (c.rows || []).filter((x) => x.problem === 'allocated' && !coveredByOriginal(x.from_code, x.to_code));
-                  if (!hits.length) return null;
-                  return (
-                    <div className="mt-1.5 pl-7 space-y-1">
-                      {hits.map((h, i) => (
-                        <div key={i} className="text-[10px] font-black text-red-600">
-                          {h.from_code === h.to_code ? h.from_code : h.from_code + '–' + h.to_code} already belongs to {h.customer_name || '—'} ({h.al_number || '—'})
-                        </div>
-                      ))}
-                    </div>
-                  );
-                }}
-              />
-            )}
-
-            {editQtyMismatch && (
-              <div className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
-                <Icon name="warning" className="w-3.5 h-3.5 inline-block align-[-3px]" /> Seal qty {editTotal.toLocaleString()} must equal the consent qty {(editingConsent?.consent_qty || 0).toLocaleString()}
-              </div>
-            )}
-
-            <div className="flex gap-3 pt-2">
-              <button
-                onClick={closeEditSeals}
-                disabled={editSaving}
-                className="flex-1 text-[11px] font-black text-slate-500 hover:text-slate-800 uppercase tracking-widest bg-slate-50 px-6 py-3.5 rounded-xl border border-slate-200 cursor-pointer transition-colors disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={saveEditSeals}
-                disabled={!editReady || editSaving}
-                className="flex-1 text-[11px] font-black text-white uppercase tracking-widest bg-blue-600 hover:bg-blue-700 px-6 py-3.5 rounded-xl border-none cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {editSaving ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Opens the device's own camera app — zoom, flash, lens switch all
           come from there rather than being rebuilt in-page. */}
       <input ref={photoInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPhotoFile} />
@@ -1689,7 +1502,7 @@ const CONSENT_PDF_TERMS = ['en', 'ms'].map((lang) => ({
   agree: CONSENT_STRINGS[lang].agree,
 }));
 
-function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhoto }) {
+function ConsentHistory({ history, err, onViewPhoto }) {
   // Which record's PDF is being built: the photo has to be fetched first, so
   // a press shows it is working rather than looking dead.
   const [pdfBusy, setPdfBusy] = useState(null);
@@ -1734,10 +1547,6 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
           </thead>
           <tbody>
             {history.map((c, i) => {
-              // Edit is offered exactly where it was before: an admin, on a
-              // consent with seals issued, or one with a quantity and no seals.
-              const hasSeals = Array.isArray(c.seal_ranges) && c.seal_ranges.length > 0;
-              const canEdit = isAdmin && (hasSeals || (c.issue_type !== 'sticker' && (c.consent_qty || 0) > 0));
               // A phone gets the same day and time, written shorter (14/12/26 10:30).
               const dtShort = c.created_at
                 ? (() => { const d = new Date(c.created_at); const z = (n) => String(n).padStart(2, '0');
@@ -1754,11 +1563,10 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
                     <td><span className="font-black text-emerald-700">{(c.consent_qty || 0).toLocaleString()}</span></td>
                     <td>{c.ai_sticker_count != null ? <span className="text-blue-700 font-black">{c.ai_sticker_count.toLocaleString()}</span> : '—'}</td>
                     <td>{c.signature_data ? <img src={c.signature_data} className="consent-sig" alt="sig" /> : '—'}</td>
-                    {/* ACTIONS: View, Edit, Download in one row. View opens the seal
-                        receipt photo; Edit is the seal numbers, admin only, as
-                        before; Download is the consent PDF. A button with
-                        nothing to act on is drawn disabled, so every row keeps
-                        the same three in the same places. */}
+                    {/* ACTIONS: View and Download in one row. View opens the seal
+                        receipt photo; Download is the consent PDF. Seal numbers
+                        are edited in Seal Manage, not here. A button with
+                        nothing to act on is drawn disabled. */}
                     <td className="consent-actions-cell">
                       <div className="consent-actions">
                         <button
@@ -1770,16 +1578,6 @@ function ConsentHistory({ history, err, isAdmin = false, onEditSeals, onViewPhot
                           title={c.seal_photo_url ? 'View seal receipt photo' : 'No seal receipt photo on this consent'}
                         >
                           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg><span className="consent-act-label">View</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="consent-act consent-act-edit"
-                          onClick={() => canEdit && onEditSeals(c)}
-                          disabled={!canEdit}
-                          aria-label="Edit"
-                          title={canEdit ? 'Edit seal numbers' : (isAdmin ? 'Nothing to edit on this consent' : 'Only an admin can edit seal numbers')}
-                        >
-                          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg><span className="consent-act-label">Edit</span>
                         </button>
                         <button
                           type="button"
