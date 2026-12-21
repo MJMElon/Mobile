@@ -271,7 +271,28 @@ function Booking({ session, userName }) {
           .order('customer_name', { ascending: true }),
         supabase.from('shared_plots').select('plot_name, nursery_name'),
       ]);
-      setAlData((results[0] && results[0].data) || []);
+      const als = (results[0] && results[0].data) || [];
+      /* An open Goods Delivery Acknowledgment is a shortage the customer is
+         still owed, so it can be booked: the AL balance plus every GDA not
+         yet signed, the rule al_booking_availability holds in the database
+         (mjm-ai-system shared/RUN_ME_goods_delivery_acknowledgment.sql). An
+         AL with nothing left but a GDA comes back onto the list. Same rule
+         as operation_collection_booking.html in the office. */
+      try {
+        const g = await supabase.from('shared_gda').select('al_number, total_qty').eq('status', 'open');
+        const add = {};
+        (g.data || []).forEach((x) => { if (x.al_number) add[x.al_number] = (add[x.al_number] || 0) + (Number(x.total_qty) || 0); });
+        als.forEach((a) => { if (add[a.al_number]) { a.balance_quantity = (Number(a.balance_quantity) || 0) + add[a.al_number]; delete add[a.al_number]; } });
+        const need = Object.keys(add);
+        if (need.length) {
+          const q = await supabase.from('shared_al_orders').select('*').in('al_number', need);
+          (q.data || []).forEach((a) => {
+            if (a.status === 'Cancelled' || a.status === 'Closed') return;
+            als.push({ ...a, balance_quantity: add[a.al_number] });
+          });
+        }
+      } catch (_) { /* no GDA table yet */ }
+      setAlData(als);
       setPlotsData((results[1] && results[1].data) || []);
     } catch (e) {
       console.error('loadALData error:', e);
