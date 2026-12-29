@@ -27,7 +27,15 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   is(NEW.test(c6({}).en), true, 'no created_at reads as the current form');
   is(NEW.test(T.CONSENT_TERMS.find((t) => t.title.en === 'Website Policies').body.en), true, 'the sign form shows the current clause');
   is(ctf({ created_at: '2026-12-20T02:00:00Z' }).length, 11, 'still eleven terms');
-  is(ctf({ created_at: '2026-12-20T02:00:00Z' }).filter((t, i) => t !== T.CONSENT_TERMS[i]).length, 1, 'only clause 6 differs');
+  const diff = (at) => ctf({ created_at: at }).map((t, i) => (t !== T.CONSENT_TERMS[i] ? i + 1 : 0)).filter(Boolean);
+  is(diff('2026-12-20T02:00:00Z'), [3, 6, 8], 'a 20 Dec consent keeps its old clauses 3, 6 and 8 and nothing else');
+  is(diff('2026-12-29T05:00:00Z'), [3, 8], 'signed after the clause 6 change, before 3 and 8: keeps old 3 and 8 only');
+  is(diff('2026-12-30T01:00:00Z'), [], 'signed after both: the current form');
+  const old = ctf({ created_at: '2026-12-20T02:00:00Z' });
+  is(old[2].title.en, 'Loading, Breed & Age Verification', 'old clause 3 keeps its old heading');
+  is(/within the agreed terms/.test(old[7].body.en), true, 'old clause 8 keeps the agreed-terms wording');
+  is(T.CONSENT_TERMS[2].title.en, 'Loading & Breed Verification', 'the sign form shows the new clause 3 heading');
+  is(T.CONSENT_TERMS[7].body.en, 'Full payment must be made and confirmed by MJM Nursery before any seedlings are released. MJM Nursery does not offer credit terms.', 'the sign form shows the new clause 8');
 
   // ── 2. the paper ──
   const pdfSrc = fs.readFileSync(path.join(root, 'src/lib/pdf.js'), 'utf8');

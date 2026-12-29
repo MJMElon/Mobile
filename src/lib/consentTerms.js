@@ -39,11 +39,11 @@ export const CONSENT_TERMS = [
     },
   },
   {
-    title: { zh: '装车数量、品种与苗龄核查', en: 'Loading, Breed & Age Verification', ms: 'Semakan Muatan, Baka & Umur' },
+    title: { zh: '装车数量与品种核查', en: 'Loading & Breed Verification', ms: 'Semakan Muatan & Baka' },
     body: {
-      zh: '在签署送货单（DO）前，客户必须核实已装上运输车辆的油棕苗实际数量，并确认其品种（Breed）与苗龄符合订单。DO一经签署，即视为客户已确认装车数量、品种与苗龄；其后任何短少申请，须依官网《退换货政策》以封条号码核实。',
-      en: 'Before signing the Delivery Order (DO), the customer must verify the exact quantity of seedlings loaded onto the vehicle and confirm that the breed and age match the order. Signing the DO confirms the loaded quantity, breed and age; any later missing-quantity claim will be verified against seal numbers under the Return & Exchange Policy on the website.',
-      ms: 'Sebelum menandatangani Nota Penghantaran (DO), pelanggan mesti menyemak kuantiti sebenar anak benih yang dimuat naik ke kenderaan dan memastikan baka serta umur anak benih sama seperti pesanan. Tandatangan DO mengesahkan kuantiti, baka dan umur yang dimuat; sebarang tuntutan kekurangan kuantiti selepas itu akan disemak berdasarkan nombor seal di bawah Polisi Pemulangan & Pertukaran di laman web.',
+      zh: '在签署送货单（DO）前，客户必须核实已装上运输车辆的油棕苗实际数量；如订单有指定品种，须同时确认品种相符。DO一经签署，即视为客户已确认装车数量与品种；其后任何短少申请，须依官网《退换货政策》以封条号码核实。',
+      en: 'Before signing the Delivery Order (DO), the customer must verify the exact quantity of seedlings loaded onto the vehicle and, where a breed is specified on the order, confirm that the breed matches. Signing the DO confirms the loaded quantity and breed; any later missing-quantity claim will be verified against seal numbers under the Return & Exchange Policy on the website.',
+      ms: 'Sebelum menandatangani Nota Penghantaran (DO), pelanggan mesti menyemak kuantiti sebenar anak benih yang dimuat naik ke kenderaan dan, jika baka dinyatakan dalam pesanan, memastikan baka adalah sama seperti pesanan. Tandatangan DO mengesahkan kuantiti dan baka yang dimuat; sebarang tuntutan kekurangan kuantiti selepas itu akan disemak berdasarkan nombor seal di bawah Polisi Pemulangan & Pertukaran di laman web.',
     },
   },
   {
@@ -81,9 +81,9 @@ export const CONSENT_TERMS = [
   {
     title: { zh: '付款', en: 'Payment', ms: 'Bayaran' },
     body: {
-      zh: '客户须依约定期限付清货款。未付清之前，油棕苗仍属 MJM Nursery；如有拖欠，MJM Nursery 有权暂停后续提货及取回未付款的油棕苗。',
-      en: 'The customer must pay in full within the agreed terms. Until full payment is made, the seedlings remain the property of MJM Nursery; if payment is overdue, MJM Nursery may stop further collections and take back unpaid seedlings.',
-      ms: 'Pelanggan mesti membuat bayaran penuh mengikut tempoh yang dipersetujui. Selagi bayaran penuh belum dibuat, anak benih kekal milik MJM Nursery; sekiranya bayaran tertunggak, MJM Nursery berhak menghentikan pengambilan seterusnya dan mengambil semula anak benih yang belum dibayar.',
+      zh: '客户须在领苗前付清全部货款，并经 MJM Nursery 确认收款后，方可放苗。MJM Nursery 不提供赊账。',
+      en: 'Full payment must be made and confirmed by MJM Nursery before any seedlings are released. MJM Nursery does not offer credit terms.',
+      ms: 'Bayaran penuh mesti dibuat dan disahkan oleh MJM Nursery sebelum anak benih dilepaskan. MJM Nursery tidak menawarkan terma kredit.',
     },
   },
   {
@@ -134,14 +134,49 @@ const CLAUSE6_FORM_PREVAILS = {
   en: 'The customer confirms having had the opportunity to read, and agrees to accept and comply with, all policies, terms and procedures published on MJM Nursery’s official website as at the date of signing this form (including but not limited to booking, collection, return/exchange and E-Invoice policies). If any website policy conflicts with this form, this form shall prevail.',
   ms: 'Pelanggan mengesahkan telah diberi peluang untuk membaca, dan bersetuju menerima serta mematuhi, semua polisi, terma dan prosedur yang diterbitkan di laman web rasmi MJM Nursery pada tarikh borang ini ditandatangani (termasuk tetapi tidak terhad kepada polisi tempahan, pengambilan, pemulangan/pertukaran dan E-Invois). Sekiranya terdapat percanggahan antara polisi laman web dengan borang ini, borang ini akan diguna pakai.',
 };
+/* CLAUSES 3 AND 8 CHANGED ON 29 DEC 2026 too (breed checked only where the
+   order names one, age no longer checked; full payment before release, no
+   credit terms). Same rule as clause 6: a consent signed before the change
+   went live prints the clauses it was signed under. Each change names the
+   CURRENT English title it replaces. */
+export const CLAUSE3_8_CHANGED_FROM = '2026-12-29T16:15:00+08:00';
+const CLAUSE3_OLD = {
+  title: { zh: '装车数量、品种与苗龄核查', en: 'Loading, Breed & Age Verification', ms: 'Semakan Muatan, Baka & Umur' },
+    body: {
+      zh: '在签署送货单（DO）前，客户必须核实已装上运输车辆的油棕苗实际数量，并确认其品种（Breed）与苗龄符合订单。DO一经签署，即视为客户已确认装车数量、品种与苗龄；其后任何短少申请，须依官网《退换货政策》以封条号码核实。',
+      en: 'Before signing the Delivery Order (DO), the customer must verify the exact quantity of seedlings loaded onto the vehicle and confirm that the breed and age match the order. Signing the DO confirms the loaded quantity, breed and age; any later missing-quantity claim will be verified against seal numbers under the Return & Exchange Policy on the website.',
+      ms: 'Sebelum menandatangani Nota Penghantaran (DO), pelanggan mesti menyemak kuantiti sebenar anak benih yang dimuat naik ke kenderaan dan memastikan baka serta umur anak benih sama seperti pesanan. Tandatangan DO mengesahkan kuantiti, baka dan umur yang dimuat; sebarang tuntutan kekurangan kuantiti selepas itu akan disemak berdasarkan nombor seal di bawah Polisi Pemulangan & Pertukaran di laman web.',
+    },
+};
+const CLAUSE8_OLD = {
+  title: { zh: '付款', en: 'Payment', ms: 'Bayaran' },
+    body: {
+      zh: '客户须依约定期限付清货款。未付清之前，油棕苗仍属 MJM Nursery；如有拖欠，MJM Nursery 有权暂停后续提货及取回未付款的油棕苗。',
+      en: 'The customer must pay in full within the agreed terms. Until full payment is made, the seedlings remain the property of MJM Nursery; if payment is overdue, MJM Nursery may stop further collections and take back unpaid seedlings.',
+      ms: 'Pelanggan mesti membuat bayaran penuh mengikut tempoh yang dipersetujui. Selagi bayaran penuh belum dibuat, anak benih kekal milik MJM Nursery; sekiranya bayaran tertunggak, MJM Nursery berhak menghentikan pengambilan seterusnya dan mengambil semula anak benih yang belum dibayar.',
+    },
+};
+const TERM_CHANGES = [
+  { from: CLAUSE6_WEBSITE_PREVAILS_FROM, title: 'Website Policies', was: (t) => ({ ...t, body: CLAUSE6_FORM_PREVAILS }) },
+  { from: CLAUSE3_8_CHANGED_FROM, title: 'Loading & Breed Verification', was: () => CLAUSE3_OLD },
+  { from: CLAUSE3_8_CHANGED_FROM, title: 'Payment', was: () => CLAUSE8_OLD },
+];
 export function consentTermsFor(rec = {}) {
   const at = rec && rec.created_at ? new Date(rec.created_at).getTime() : NaN;
-  if (!(at < new Date(CLAUSE6_WEBSITE_PREVAILS_FROM).getTime())) return CONSENT_TERMS;
-  return CONSENT_TERMS.map((t) => (t.title.en === 'Website Policies' ? { ...t, body: CLAUSE6_FORM_PREVAILS } : t));
+  if (!(at === at)) return CONSENT_TERMS;
+  const due = TERM_CHANGES.filter((c) => at < new Date(c.from).getTime());
+  if (!due.length) return CONSENT_TERMS;
+  return CONSENT_TERMS.map((t) => {
+    const c = due.find((d) => d.title === t.title.en);
+    return c ? c.was(t) : t;
+  });
 }
 
 export function consentChineseText() {
   const parts = [CONSENT_HEAD.title.zh, CONSENT_HEAD.terms.zh, CONSENT_HEAD.agree.zh, CONSENT_HEAD.declaration.zh, CONSENT_DECLARATION.zh, '【】'];
   CONSENT_TERMS.forEach((t) => { parts.push(t.title.zh, t.body.zh); });
+  /* the clauses a consent signed earlier still prints */
+  [CLAUSE3_OLD, CLAUSE8_OLD].forEach((t) => { parts.push(t.title.zh, t.body.zh); });
+  parts.push(CLAUSE6_FORM_PREVAILS.zh);
   return parts.join('');
 }
