@@ -40,7 +40,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KA
   const terms = T.CONSENT_TERMS || [];
   is(terms.length, 11, 'eleven terms');
   is(terms.every((t) => ['zh', 'en', 'ms'].every((l) => t.title && t.title[l] && t.body && t.body[l])), true, 'each has a title and a body in Chinese, English and Malay');
-  is(terms.map((t) => t.title.en), ['Physical Verification', 'Seedling Selection & Worker Assistance', 'Loading, Breed & Age Verification', 'Seal Retention', 'Form Verification', 'Website Policies', 'After Collection', 'Payment', 'Seals & Records', 'Signatory & Information', 'Final Decision'], 'in the order of the printed table');
+  is(terms.map((t) => t.title.en), ['Physical Verification', 'Seedling Selection & Worker Assistance', 'Loading & Breed Verification', 'Seal Retention', 'Form Verification', 'Website Policies', 'After Collection', 'Payment', 'Seals & Records', 'Signatory & Information', 'Final Decision'], 'in the order of the printed table');
   is(terms.some((t) => t.warn), false, 'no term is marked to print in red');
   is(['zh', 'en', 'ms'].every((l) => /11/.test(T.CONSENT_DECLARATION[l])), true, 'the declaration names all 11 terms in each language');
   is(/[⺀-⿟]/.test(T.consentChineseText()), false, 'no Kangxi radical stands in for a Chinese character (a PDF copy-paste artefact)');
