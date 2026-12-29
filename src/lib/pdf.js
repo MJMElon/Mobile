@@ -751,7 +751,7 @@ export async function downloadConsentPdf(rec, terms) {
   let consent3 = null;
   if (consentUsesNewTerms(rec)) {
     const [t, f] = await Promise.all([import('./consentTerms.js'), import('./consentFont.js')]);
-    consent3 = { head: t.CONSENT_HEAD, terms: t.CONSENT_TERMS, declaration: t.CONSENT_DECLARATION, cjkFont: f.CONSENT_FONT_TTF, ticked: true };
+    consent3 = { head: t.CONSENT_HEAD, terms: t.consentTermsFor(rec), declaration: t.CONSENT_DECLARATION, cjkFont: f.CONSENT_FONT_TTF, ticked: true };
   }
   const doc = buildConsentPdf(rec, {
     consent3,

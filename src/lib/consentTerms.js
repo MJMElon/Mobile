@@ -121,6 +121,25 @@ export const CONSENT_DECLARATION = {
 /* Every character the PDF draws in the Chinese font: the subset of the
    embedded font is cut from this, so a term reworded here needs the font
    cut again (scripts/cut_consent_font.py), and the test says so. */
+/* CLAUSE 6 CHANGED ON 29 DEC 2026. Until then it read that the form
+   prevails over a website policy; from then the website policy prevails.
+   A consent keeps the words its customer signed, so a record made before
+   the change went live (the Admin Portal deploy, 11:14 MYT) prints the old
+   clause 6. CONSENT_TERMS is always the current form. A record with no
+   created_at reads as current. Change this file and its Sales Web copy
+   together, word for word. */
+export const CLAUSE6_WEBSITE_PREVAILS_FROM = '2026-12-29T11:14:31+08:00';
+const CLAUSE6_FORM_PREVAILS = {
+  zh: '客户确认已有机会查阅，并同意接受及遵守于本同意书签署当日在 MJM Nursery 官方网站公布的一切政策、条规及作业程序（包括但不限于预订、提货、退换货及电子发票政策）。官网政策如与本同意书有任何不一致之处，以本同意书为准。',
+  en: 'The customer confirms having had the opportunity to read, and agrees to accept and comply with, all policies, terms and procedures published on MJM Nursery’s official website as at the date of signing this form (including but not limited to booking, collection, return/exchange and E-Invoice policies). If any website policy conflicts with this form, this form shall prevail.',
+  ms: 'Pelanggan mengesahkan telah diberi peluang untuk membaca, dan bersetuju menerima serta mematuhi, semua polisi, terma dan prosedur yang diterbitkan di laman web rasmi MJM Nursery pada tarikh borang ini ditandatangani (termasuk tetapi tidak terhad kepada polisi tempahan, pengambilan, pemulangan/pertukaran dan E-Invois). Sekiranya terdapat percanggahan antara polisi laman web dengan borang ini, borang ini akan diguna pakai.',
+};
+export function consentTermsFor(rec = {}) {
+  const at = rec && rec.created_at ? new Date(rec.created_at).getTime() : NaN;
+  if (!(at < new Date(CLAUSE6_WEBSITE_PREVAILS_FROM).getTime())) return CONSENT_TERMS;
+  return CONSENT_TERMS.map((t) => (t.title.en === 'Website Policies' ? { ...t, body: CLAUSE6_FORM_PREVAILS } : t));
+}
+
 export function consentChineseText() {
   const parts = [CONSENT_HEAD.title.zh, CONSENT_HEAD.terms.zh, CONSENT_HEAD.agree.zh, CONSENT_HEAD.declaration.zh, CONSENT_DECLARATION.zh, '【】'];
   CONSENT_TERMS.forEach((t) => { parts.push(t.title.zh, t.body.zh); });
