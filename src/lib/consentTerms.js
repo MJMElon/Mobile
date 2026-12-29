@@ -65,9 +65,9 @@ export const CONSENT_TERMS = [
   {
     title: { zh: '官网政策遵守', en: 'Website Policies', ms: 'Pematuhan Polisi Laman Web' },
     body: {
-      zh: '客户确认已有机会查阅，并同意接受及遵守于本同意书签署当日在 MJM Nursery 官方网站公布的一切政策、条规及作业程序（包括但不限于预订、提货、退换货及电子发票政策）。官网政策如与本同意书有任何不一致之处，以本同意书为准。',
-      en: 'The customer confirms having had the opportunity to read, and agrees to accept and comply with, all policies, terms and procedures published on MJM Nursery’s official website as at the date of signing this form (including but not limited to booking, collection, return/exchange and E-Invoice policies). If any website policy conflicts with this form, this form shall prevail.',
-      ms: 'Pelanggan mengesahkan telah diberi peluang untuk membaca, dan bersetuju menerima serta mematuhi, semua polisi, terma dan prosedur yang diterbitkan di laman web rasmi MJM Nursery pada tarikh borang ini ditandatangani (termasuk tetapi tidak terhad kepada polisi tempahan, pengambilan, pemulangan/pertukaran dan E-Invois). Sekiranya terdapat percanggahan antara polisi laman web dengan borang ini, borang ini akan diguna pakai.',
+      zh: '客户确认已有机会查阅，并同意接受及遵守于本同意书签署当日在 MJM Nursery 官方网站公布的一切政策、条规及作业程序（包括但不限于预订、提货、退换货及电子发票政策）。官网政策如与本同意书有任何不一致之处，以官网政策为准。',
+      en: 'The customer confirms having had the opportunity to read, and agrees to accept and comply with, all policies, terms and procedures published on MJM Nursery’s official website as at the date of signing this form (including but not limited to booking, collection, return/exchange and E-Invoice policies). If any website policy conflicts with this form, the website policy shall prevail.',
+      ms: 'Pelanggan mengesahkan telah diberi peluang untuk membaca, dan bersetuju menerima serta mematuhi, semua polisi, terma dan prosedur yang diterbitkan di laman web rasmi MJM Nursery pada tarikh borang ini ditandatangani (termasuk tetapi tidak terhad kepada polisi tempahan, pengambilan, pemulangan/pertukaran dan E-Invois). Sekiranya terdapat percanggahan antara polisi laman web dengan borang ini, polisi laman web akan diguna pakai.',
     },
   },
   {
