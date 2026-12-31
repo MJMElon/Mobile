@@ -89,9 +89,9 @@ export const CONSENT_TERMS = [
   {
     title: { zh: '封条与记录', en: 'Seals & Records', ms: 'Seal & Rekod' },
     body: {
-      zh: '不可擅自拆除、转移或重复使用 MJM 封条；如发现此情况，MJM Nursery 将不受理相关申请，并可暂停该客户的购买。数量、品种及状态一律以 MJM Nursery 的照片、录像（CCTV）、封条扫描及系统记录为准。',
-      en: 'MJM seals must not be removed, transferred or reused. If this happens, MJM Nursery will not accept the related request and may suspend the customer’s purchases. Quantity, breed and condition are always based on MJM Nursery’s photos, video (CCTV), seal scans and system records.',
-      ms: 'Seal MJM tidak boleh ditanggalkan, dipindahkan atau digunakan semula. Jika berlaku, MJM Nursery tidak akan menerima permohonan berkaitan dan boleh menggantung pembelian pelanggan. Kuantiti, baka dan keadaan sentiasa berdasarkan gambar, rakaman video (CCTV), imbasan seal dan rekod sistem MJM Nursery.',
+      zh: '不可擅自拆除、转移或重复使用 MJM 封条；如发现此情况，MJM Nursery 将不受理相关申请，并可暂停该客户的购买。数量、品种及状态一律以 MJM Nursery 的照片、封条扫描及系统记录为准。',
+      en: 'MJM seals must not be removed, transferred or reused. If this happens, MJM Nursery will not accept the related request and may suspend the customer’s purchases. Quantity, breed and condition are always based on MJM Nursery’s photos, seal scans and system records.',
+      ms: 'Seal MJM tidak boleh ditanggalkan, dipindahkan atau digunakan semula. Jika berlaku, MJM Nursery tidak akan menerima permohonan berkaitan dan boleh menggantung pembelian pelanggan. Kuantiti, baka dan keadaan sentiasa berdasarkan gambar, imbasan seal dan rekod sistem MJM Nursery.',
     },
   },
   {
@@ -156,10 +156,20 @@ const CLAUSE8_OLD = {
       ms: 'Pelanggan mesti membuat bayaran penuh mengikut tempoh yang dipersetujui. Selagi bayaran penuh belum dibuat, anak benih kekal milik MJM Nursery; sekiranya bayaran tertunggak, MJM Nursery berhak menghentikan pengambilan seterusnya dan mengambil semula anak benih yang belum dibayar.',
     },
 };
+/* Clause 9 no longer names video (CCTV), from 2026-12-31T09:00:00+08:00. A consent signed
+   before then prints the clause it signed. */
+export const CLAUSE9_NO_CCTV_FROM = '2026-12-31T09:00:00+08:00';
+const CLAUSE9_CCTV_SENTENCE = {
+  zh: ['数量、品种及状态一律以 MJM Nursery 的照片、封条扫描及系统记录为准。', '数量、品种及状态一律以 MJM Nursery 的照片、录像（CCTV）、封条扫描及系统记录为准。'],
+  en: ['Quantity, breed and condition are always based on MJM Nursery’s photos, seal scans and system records.', 'Quantity, breed and condition are always based on MJM Nursery’s photos, video (CCTV), seal scans and system records.'],
+  ms: ['Kuantiti, baka dan keadaan sentiasa berdasarkan gambar, imbasan seal dan rekod sistem MJM Nursery.', 'Kuantiti, baka dan keadaan sentiasa berdasarkan gambar, rakaman video (CCTV), imbasan seal dan rekod sistem MJM Nursery.'],
+};
+const clause9WithCctv = (t) => ({ ...t, body: Object.fromEntries(Object.entries(t.body).map(([l, v]) => [l, v.replace(CLAUSE9_CCTV_SENTENCE[l][0], CLAUSE9_CCTV_SENTENCE[l][1])])) });
 const TERM_CHANGES = [
   { from: CLAUSE6_WEBSITE_PREVAILS_FROM, title: 'Website Policies', was: (t) => ({ ...t, body: CLAUSE6_FORM_PREVAILS }) },
   { from: CLAUSE3_8_CHANGED_FROM, title: 'Loading & Breed Verification', was: () => CLAUSE3_OLD },
   { from: CLAUSE3_8_CHANGED_FROM, title: 'Payment', was: () => CLAUSE8_OLD },
+  { from: CLAUSE9_NO_CCTV_FROM, title: 'Seals & Records', was: clause9WithCctv },
 ];
 export function consentTermsFor(rec = {}) {
   const at = rec && rec.created_at ? new Date(rec.created_at).getTime() : NaN;
@@ -177,6 +187,6 @@ export function consentChineseText() {
   CONSENT_TERMS.forEach((t) => { parts.push(t.title.zh, t.body.zh); });
   /* the clauses a consent signed earlier still prints */
   [CLAUSE3_OLD, CLAUSE8_OLD].forEach((t) => { parts.push(t.title.zh, t.body.zh); });
-  parts.push(CLAUSE6_FORM_PREVAILS.zh);
+  parts.push(CLAUSE6_FORM_PREVAILS.zh, CLAUSE9_CCTV_SENTENCE.zh[1]);
   return parts.join('');
 }
